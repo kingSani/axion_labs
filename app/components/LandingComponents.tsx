@@ -2,9 +2,11 @@ import { Float } from "@react-three/drei";
 import { useGLTF } from "@react-three/drei";
 
 export function HeroModel() {
-  const { scene } = useGLTF("/models/HardHat.glb");
+  const { scene } = useGLTF(
+    "https://res.cloudinary.com/lvqrokyg/image/upload/v1795421763/Juicer_Part.glb",
+  );
 
-  return <primitive object={scene} scale={1.5} position={[0, -1, 0]} />;
+  return <primitive object={scene} scale={10} position={[0, 0.5, 0]} />;
 }
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
