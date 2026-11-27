@@ -20,7 +20,10 @@ export async function POST(request: Request) {
   const signature = request.headers.get("x-paystack-signature");
 
   if (!secretKey || !signature) {
-    return NextResponse.json({ error: "Unauthorized webhook." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Unauthorized webhook." },
+      { status: 401 },
+    );
   }
 
   const rawBody = await request.text();
@@ -33,7 +36,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
   }
 
-  if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
+  if (
+    received.length !== expected.length ||
+    !timingSafeEqual(received, expected)
+  ) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
   }
 
@@ -41,10 +47,19 @@ export async function POST(request: Request) {
   try {
     event = JSON.parse(rawBody) as PaystackWebhookEvent;
   } catch {
-    return NextResponse.json({ error: "Invalid event payload." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid event payload." },
+      { status: 400 },
+    );
   }
 
   if (event.event !== "charge.success" || !event.data?.reference) {
+    return NextResponse.json({ received: true });
+  }
+
+  const reference = event.data?.reference;
+
+  if (event.event !== "charge.success" || !event.data || !reference) {
     return NextResponse.json({ received: true });
   }
 
@@ -52,9 +67,8 @@ export async function POST(request: Request) {
   const [order] = await db
     .select()
     .from(ordersTable)
-    .where(eq(ordersTable.paystackReference, payment.reference))
+    .where(eq(ordersTable.paystackReference, reference))
     .limit(1);
-
   if (!order) {
     // Acknowledge unknown references so Paystack does not retry indefinitely.
     return NextResponse.json({ received: true });
