@@ -1,8 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import NotFoundScene from "./components/NotFoundScene";
-import Footer from "./components/Footer";
 
+import { Suspense } from "react";
+import NotFoundScene from "./components/NotFoundScene";
+async function CurrentYear() {
+  "use cache";
+  return <>{new Date().getFullYear()}</>;
+}
 export default function NotFound() {
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#080d17] text-white">
@@ -83,7 +87,15 @@ export default function NotFound() {
       </section>
 
       {/* Footer */}
-      <Footer />
+      <footer className="relative z-10 flex items-center justify-center px-6 py-6">
+        <p className="text-xs tracking-wide text-slate-600">
+          ©{" "}
+          <Suspense fallback="2026">
+            <CurrentYear />
+          </Suspense>{" "}
+          Axion Labs
+        </p>
+      </footer>
     </main>
   );
 }
