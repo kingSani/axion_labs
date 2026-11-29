@@ -6,6 +6,8 @@ type CloudinaryAsset = {
   public_id: string;
   secure_url: string;
   format: string;
+  resource_type?: string;
+  asset_folder?: string;
   original_filename?: string;
   display_name?: string;
 };
@@ -19,8 +21,6 @@ const CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
 const API_KEY = process.env.CLOUDINARY_API_KEY;
 const API_SECRET = process.env.CLOUDINARY_API_SECRET;
 const MODEL_FOLDER = process.env.CLOUDINARY_MODEL_FOLDER;
-
-const DEFAULT_VOLUME_CM3 = Number(process.env.SEED_DEFAULT_VOLUME_CM3 || 135);
 
 const SERVICE_FEE_KOBO = 180_000;
 
@@ -37,10 +37,6 @@ function validateEnvironment() {
 
   if (missing.length) {
     throw new Error(`Missing environment variables: ${missing.join(", ")}`);
-  }
-
-  if (!Number.isFinite(DEFAULT_VOLUME_CM3) || DEFAULT_VOLUME_CM3 <= 0) {
-    throw new Error("SEED_DEFAULT_VOLUME_CM3 must be a positive number.");
   }
 }
 
@@ -72,75 +68,106 @@ async function fetchCloudinaryModels() {
 
   const folder = MODEL_FOLDER!.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
-  const expression = `asset_folder="${folder}" AND format=glb`;
+  // Search the folder without assuming the resource type or format.
+  const expression = `asset_folder="${folder}"`;
 
   const assets: CloudinaryAsset[] = [];
   let nextCursor: string | undefined;
 
   do {
-    const response = await fetch(endpoint, {
-      method: "POST",
+    const params = new URLSearchParams({
+      expression,
+      max_results: "500",
+    });
+
+    if (nextCursor) {
+      params.set("next_cursor", nextCursor);
+    }
+
+    const response = await fetch(`${endpoint}?${params.toString()}`, {
+      method: "GET",
       headers: {
         Authorization: `Basic ${auth}`,
-        "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        expression,
-        sort_by: [{ public_id: "asc" }],
-        max_results: 500,
-        ...(nextCursor ? { next_cursor: nextCursor } : {}),
-      }),
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Cloudinary API error (${response.status}): ${error}`);
+      throw new Error(`Cloudinary API error: ${await response.text()}`);
     }
 
     const data = (await response.json()) as CloudinarySearchResponse;
 
-    assets.push(
-      ...data.resources.filter(
-        (asset) => asset.format.toLowerCase() === "glb" && asset.secure_url,
-      ),
-    );
+    assets.push(...data.resources);
 
     nextCursor = data.next_cursor;
 
-    console.log(`Retrieved ${assets.length} GLB models...`);
+    console.log(`Retrieved ${assets.length} assets...`);
   } while (nextCursor);
 
-  return assets;
+  console.log("\nCloudinary asset inspection:");
+
+  for (const asset of assets) {
+    console.log({
+      public_id: asset.public_id,
+      resource_type: asset.resource_type,
+      format: asset.format,
+      asset_folder: asset.asset_folder,
+    });
+  }
+
+  const models = assets.filter(
+    (asset) =>
+      asset.format?.toLowerCase() === "glb" ||
+      asset.public_id.toLowerCase().endsWith(".glb"),
+  );
+
+  console.log(`\nFound ${models.length} GLB models.`);
+
+  return models.filter((asset) => Boolean(asset.secure_url));
 }
 
 async function seed() {
   validateEnvironment();
 
-  // Import after dotenv has loaded .env.local.
-  const [{ db }, { productsTable }] = await Promise.all([
-    import("../db"),
-    import("../db/schema"),
-  ]);
+  const [{ db }, { productsTable }, { calculateGlbVolumeCm3 }] =
+    await Promise.all([
+      import("../db"),
+      import("../db/schema"),
+      import("../lib/model-volume"),
+    ]);
 
-  console.log(`Fetching models from Cloudinary folder: ${MODEL_FOLDER}`);
+  console.log(`Fetching models from: ${MODEL_FOLDER}`);
 
   const assets = await fetchCloudinaryModels();
 
   if (!assets.length) {
-    console.log("No GLB models found in the specified Cloudinary folder.");
+    console.log("No GLB models found.");
     return;
   }
 
-  console.log(`Found ${assets.length} GLB models. Starting database seed...`);
-
-  let inserted = 0;
+  let seeded = 0;
+  let skipped = 0;
 
   for (const asset of assets) {
     const title = getProductTitle(asset);
-
-    // Include the full public_id to avoid collisions between
-    // files with the same filename in different subfolders.
     const slug = `axion-${slugify(asset.public_id)}`;
+
+    let volumeCm3: number;
+
+    try {
+      volumeCm3 = await calculateGlbVolumeCm3(asset.secure_url);
+      console.log(`Measured ${title}: ${volumeCm3} cm³`);
+    } catch (error) {
+      skipped++;
+
+      console.warn(
+        `Skipping ${asset.public_id}: ${
+          error instanceof Error ? error.message : "Volume calculation failed"
+        }`,
+      );
+
+      continue;
+    }
 
     const product = {
       slug,
@@ -148,7 +175,7 @@ async function seed() {
       description: `${title} from the Axion Labs 3D model collection. Explore the interactive model, configure your preferred print options, and request a physical 3D print.`,
       category: "3D models",
       modelUrl: asset.secure_url,
-      volumeCm3: DEFAULT_VOLUME_CM3.toFixed(3),
+      volumeCm3: volumeCm3.toFixed(3),
       serviceFeeKobo: SERVICE_FEE_KOBO,
       published: true,
       updatedAt: new Date(),
@@ -171,14 +198,15 @@ async function seed() {
         },
       });
 
-    inserted++;
+    seeded++;
 
-    console.log(`✓ Seeded: ${title}`);
+    console.log(`✓ Seeded ${title}: ${volumeCm3} cm³`);
   }
 
   console.log("\n--------------------------------");
   console.log("Axion Labs store seeding complete");
-  console.log(`Models processed: ${inserted}`);
+  console.log(`Models seeded: ${seeded}`);
+  console.log(`Models skipped: ${skipped}`);
   console.log("--------------------------------");
 }
 
