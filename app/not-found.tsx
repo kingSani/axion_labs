@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import NotFoundScene from "./components/NotFoundScene";
+import Footer from "./components/Footer";
 
 export default function NotFound() {
   return (
@@ -82,11 +83,7 @@ export default function NotFound() {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 flex items-center justify-center px-6 py-6">
-        <p className="text-xs tracking-wide text-slate-600">
-          © {new Date().getFullYear()} Axion Labs
-        </p>
-      </footer>
+      <Footer />
     </main>
   );
 }
