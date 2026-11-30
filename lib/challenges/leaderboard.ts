@@ -1,0 +1,214 @@
+// Pure leaderboard logic for modelling challenges. No I/O, no framework imports,
+// so it can be unit tested and reused on the server and in the UI.
+
+export type AttemptStatus =
+  | "pending"
+  | "active"
+  | "submitted"
+  | "verified"
+  | "rejected"
+  | "flagged";
+
+export type ReviewStatus = "none" | "approved" | "rejected";
+
+export type AttemptRecord = {
+  id: string;
+  challengeId: string;
+  /** "u:<userId>" for signed-in users, "g:<guestToken>" for guests. */
+  participantKey: string;
+  displayName: string;
+  isGuest: boolean;
+  status: AttemptStatus;
+  massValid: boolean;
+  /** Server-computed: submitted_at - started_at. */
+  elapsedMs: number | null;
+  submittedAt: Date | string | null;
+  /** |mass - target| / target * 100 */
+  massErrorPct: number | null;
+  /** True when automated checks raised an integrity flag (share ended, etc.). */
+  flagged: boolean;
+  reviewStatus: ReviewStatus;
+};
+
+export type LeaderboardPeriod = "all" | "month";
+
+export type LeaderboardEntry = {
+  rank: number;
+  participantKey: string;
+  displayName: string;
+  isGuest: boolean;
+  attemptId: string;
+  elapsedMs: number;
+  formattedTime: string;
+  massErrorPct: number;
+  reviewed: boolean;
+};
+
+export type GlobalEntry = {
+  rank: number;
+  participantKey: string;
+  displayName: string;
+  isGuest: boolean;
+  points: number;
+  challengesCompleted: number;
+  totalElapsedMs: number;
+};
+
+const toMs = (value: Date | string | null): number =>
+  value === null ? Number.POSITIVE_INFINITY : new Date(value).getTime();
+
+/** mm:ss.s (tenths, truncated). 83_450 -> "01:23.4" */
+export function formatElapsed(ms: number): string {
+  const tenths = Math.floor(Math.max(0, ms) / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor((tenths % 600) / 10);
+  const t = tenths % 10;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${t}`;
+}
+
+/**
+ * An attempt counts only if it was verified, hit the target mass, has a real
+ * time, and was not rejected by a reviewer. An integrity flag excludes it
+ * unless a reviewer explicitly approved it.
+ */
+export function isEligible(a: AttemptRecord): boolean {
+  if (a.status !== "verified") return false;
+  if (!a.massValid) return false;
+  if (a.elapsedMs === null || !Number.isFinite(a.elapsedMs) || a.elapsedMs <= 0) {
+    return false;
+  }
+  if (a.reviewStatus === "rejected") return false;
+  if (a.flagged && a.reviewStatus !== "approved") return false;
+  return true;
+}
+
+/** Faster is better; ties fall back to earlier submission, then smaller mass error. */
+function compareAttempts(a: AttemptRecord, b: AttemptRecord): number {
+  const byTime = (a.elapsedMs as number) - (b.elapsedMs as number);
+  if (byTime !== 0) return byTime;
+  const bySubmitted = toMs(a.submittedAt) - toMs(b.submittedAt);
+  if (bySubmitted !== 0) return bySubmitted;
+  return (a.massErrorPct ?? Infinity) - (b.massErrorPct ?? Infinity);
+}
+
+export function startOfMonthUtc(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+function inPeriod(a: AttemptRecord, period: LeaderboardPeriod, now: Date): boolean {
+  if (period === "all") return true;
+  return toMs(a.submittedAt) >= startOfMonthUtc(now).getTime();
+}
+
+/** Keep only each participant's single best eligible attempt. */
+export function bestAttemptPerParticipant(
+  attempts: AttemptRecord[],
+): AttemptRecord[] {
+  const best = new Map<string, AttemptRecord>();
+  for (const a of attempts) {
+    const current = best.get(a.participantKey);
+    if (!current || compareAttempts(a, current) < 0) best.set(a.participantKey, a);
+  }
+  return [...best.values()];
+}
+
+/**
+ * Leaderboard for ONE challenge.
+ * Ordering uses the full tie-break chain, but equal elapsedMs share a rank
+ * (competition ranking: 1, 2, 2, 4).
+ */
+export function buildLeaderboard(
+  attempts: AttemptRecord[],
+  options: { period?: LeaderboardPeriod; now?: Date } = {},
+): LeaderboardEntry[] {
+  const { period = "all", now = new Date() } = options;
+
+  const eligible = attempts.filter(
+    (a) => isEligible(a) && inPeriod(a, period, now),
+  );
+  const ordered = bestAttemptPerParticipant(eligible).sort(compareAttempts);
+
+  const entries: LeaderboardEntry[] = [];
+  ordered.forEach((a, index) => {
+    const elapsedMs = a.elapsedMs as number;
+    const previous = entries[index - 1];
+    const rank =
+      previous && previous.elapsedMs === elapsedMs ? previous.rank : index + 1;
+
+    entries.push({
+      rank,
+      participantKey: a.participantKey,
+      displayName: a.displayName,
+      isGuest: a.isGuest,
+      attemptId: a.id,
+      elapsedMs,
+      formattedTime: formatElapsed(elapsedMs),
+      massErrorPct: a.massErrorPct ?? 0,
+      reviewed: a.reviewStatus === "approved",
+    });
+  });
+
+  return entries;
+}
+
+/** 1st=100, 2nd=80, 3rd=65, 4th=55, 5th=45, then tapering to a floor of 5. */
+const POINTS_TABLE = [100, 80, 65, 55, 45, 40, 35, 30, 25, 20];
+
+export function pointsForRank(rank: number): number {
+  if (rank < 1) return 0;
+  if (rank <= POINTS_TABLE.length) return POINTS_TABLE[rank - 1];
+  return Math.max(5, 20 - (rank - POINTS_TABLE.length) * 5);
+}
+
+/**
+ * Global leaderboard: sum of points from each challenge's leaderboard.
+ * Tie tests: more points, then more challenges completed, then lower total time.
+ */
+export function buildGlobalLeaderboard(
+  attempts: AttemptRecord[],
+  options: { period?: LeaderboardPeriod; now?: Date } = {},
+): GlobalEntry[] {
+  const byChallenge = new Map<string, AttemptRecord[]>();
+  for (const a of attempts) {
+    const list = byChallenge.get(a.challengeId) ?? [];
+    list.push(a);
+    byChallenge.set(a.challengeId, list);
+  }
+
+  const totals = new Map<string, Omit<GlobalEntry, "rank">>();
+  for (const list of byChallenge.values()) {
+    for (const entry of buildLeaderboard(list, options)) {
+      const current = totals.get(entry.participantKey) ?? {
+        participantKey: entry.participantKey,
+        displayName: entry.displayName,
+        isGuest: entry.isGuest,
+        points: 0,
+        challengesCompleted: 0,
+        totalElapsedMs: 0,
+      };
+      current.points += pointsForRank(entry.rank);
+      current.challengesCompleted += 1;
+      current.totalElapsedMs += entry.elapsedMs;
+      totals.set(entry.participantKey, current);
+    }
+  }
+
+  const ordered = [...totals.values()].sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.challengesCompleted - a.challengesCompleted ||
+      a.totalElapsedMs - b.totalElapsedMs,
+  );
+
+  const result: GlobalEntry[] = [];
+  ordered.forEach((row, index) => {
+    const previous = result[index - 1];
+    const sameAsPrevious =
+      previous &&
+      previous.points === row.points &&
+      previous.challengesCompleted === row.challengesCompleted &&
+      previous.totalElapsedMs === row.totalElapsedMs;
+    result.push({ ...row, rank: sameAsPrevious ? previous.rank : index + 1 });
+  });
+  return result;
+}

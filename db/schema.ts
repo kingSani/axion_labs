@@ -7,6 +7,7 @@ import {
   numeric,
   pgSchema,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -36,7 +37,9 @@ export const productsTable = pgTable(
     volumeCm3: numeric("volume_cm3", { precision: 12, scale: 3 }).notNull(),
     serviceFeeKobo: integer("service_fee_kobo").notNull().default(180000),
     published: boolean("published").notNull().default(true),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -72,14 +75,18 @@ export const ordersTable = pgTable(
     paystackReference: text("paystack_reference").unique(),
     paymentChannel: text("payment_channel"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
   },
   (table) => ({
     userIdx: index("store_orders_user_idx").on(table.userId),
-    referenceIdx: index("store_orders_reference_idx").on(table.paystackReference),
+    referenceIdx: index("store_orders_reference_idx").on(
+      table.paystackReference,
+    ),
   }),
 );
 
@@ -99,9 +106,115 @@ export const quoteRequestsTable = pgTable(
     scalePercent: integer("scale_percent").notNull().default(100),
     request: text("request").notNull(),
     status: text("status").notNull().default("pending"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => ({
     userIdx: index("store_quote_requests_user_idx").on(table.userId),
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Modelling challenges
+// ---------------------------------------------------------------------------
+
+export const challengesTable = pgTable(
+  "modelling_challenges",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    difficulty: text("difficulty").notNull().default("beginner"),
+    material: text("material").notNull(),
+    // Fixed per challenge so the target mass is unambiguous: mass = volume x density.
+    densityGCm3: numeric("density_g_cm3", { precision: 8, scale: 4 }).notNull(),
+    targetMassG: numeric("target_mass_g", {
+      precision: 12,
+      scale: 3,
+    }).notNull(),
+    tolerancePct: numeric("tolerance_pct", { precision: 5, scale: 2 })
+      .notNull()
+      .default("2.00"),
+    // When true, each attempt gets a target within +/- randomisePct of targetMassG.
+    randomiseTarget: boolean("randomise_target").notNull().default(false),
+    randomisePct: integer("randomise_pct").notNull().default(10),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    activeIdx: index("modelling_challenges_active_idx").on(table.isActive),
+  }),
+);
+
+export const attemptsTable = pgTable(
+  "modelling_attempts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challengesTable.id, { onDelete: "cascade" }),
+    // Exactly one of userId / guestToken is set.
+    userId: uuid("user_id").references(() => userInNeonAuth.id, {
+      onDelete: "set null",
+    }),
+    guestToken: text("guest_token"),
+    displayName: text("display_name").notNull(),
+    sessionCode: text("session_code").notNull(),
+    targetMassG: numeric("target_mass_g", {
+      precision: 12,
+      scale: 3,
+    }).notNull(),
+    // pending -> active -> submitted -> verified | rejected | flagged
+    status: text("status").notNull().default("pending"),
+    // Every timestamp below is set by the server, never by the client.
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    elapsedMs: integer("elapsed_ms"),
+    // SHA-256 the client commits to at Submit; the uploaded STL must match it,
+    // so nothing can be edited after the clock stops.
+    committedModelHash: text("committed_model_hash"),
+    modelFileHash: text("model_file_hash"),
+    submittedMassG: numeric("submitted_mass_g", { precision: 12, scale: 3 }),
+    massErrorPct: numeric("mass_error_pct", { precision: 8, scale: 3 }),
+    massValid: boolean("mass_valid").notNull().default(false),
+    videoPrefix: text("video_prefix"),
+    flags: jsonb("flags")
+      .$type<{ type: string; at: string; detail?: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    reviewStatus: text("review_status").notNull().default("none"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    boardIdx: index("modelling_attempts_board_idx").on(
+      table.challengeId,
+      table.status,
+      table.elapsedMs,
+    ),
+    userIdx: index("modelling_attempts_user_idx").on(table.userId),
+    guestIdx: index("modelling_attempts_guest_idx").on(table.guestToken),
+  }),
+);
+
+export const attemptChunksTable = pgTable(
+  "modelling_attempt_chunks",
+  {
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attemptsTable.id, { onDelete: "cascade" }),
+    chunkIndex: integer("chunk_index").notNull(),
+    size: integer("size").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.attemptId, table.chunkIndex] }),
   }),
 );
