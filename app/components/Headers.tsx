@@ -56,7 +56,7 @@ export default function Headers() {
             (session ? (
               <>
                 <Link
-                  href="/store"
+                  href="/account"
                   className="hidden text-sm font-semibold text-slate-700 transition hover:text-orange-500 sm:block dark:text-slate-300"
                 >
                   My account
