@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Box, Search, X } from "lucide-react";
+import { ArrowUpRight, Box, ChevronDown, Search, User, X } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import ModelSidebar from "./ModelSidebar";
 import type { StoreProduct } from "./types";
@@ -13,6 +13,8 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const [selected, setSelected] = useState<StoreProduct | null>(null);
   const [search, setSearch] = useState("");
@@ -33,9 +35,38 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  // Close mobile account dropdown on outside click/touch or Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
   const openModel = useCallback(
     (product: StoreProduct) => {
-      // Only push when opening from closed; switching products reuses the entry
       if (!selected) {
         window.history.pushState(
           { ...window.history.state, modelOpen: true },
@@ -47,10 +78,9 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
     [selected],
   );
 
-  // X button / backdrop / Escape: go through history so there is one close path
   const closeModel = useCallback(() => {
     if (window.history.state?.modelOpen) {
-      window.history.back(); // fires popstate -> setSelected(null)
+      window.history.back();
     } else {
       setSelected(null);
     }
@@ -97,27 +127,31 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
 
   return (
     <>
-      <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" aria-label="Axion Labs home">
+      <header className="relative z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-8 sm:py-4">
+          <Link href="/" aria-label="Axion Labs home" className="shrink-0">
             <Image
               src="/axion-logo.svg"
               alt="Axion Labs"
               width={48}
               height={48}
               priority
-              className="h-11 w-11 object-contain"
+              className="h-10 w-10 object-contain sm:h-11 sm:w-11"
             />
           </Link>
 
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-500 sm:text-xs sm:tracking-[0.2em]">
             Model store
           </span>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div
+            ref={accountMenuRef}
+            className="relative flex shrink-0 items-center gap-2 sm:gap-3"
+          >
             {!isPending &&
               (session ? (
                 <>
+                  {/* Desktop */}
                   <Link
                     href="/account"
                     className="hidden text-sm font-semibold text-slate-700 transition hover:text-orange-500 sm:block dark:text-slate-300"
@@ -129,13 +163,61 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
                     type="button"
                     onClick={handleSignOut}
                     disabled={isSigningOut}
-                    className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-orange-500 hover:text-orange-500 disabled:opacity-50 sm:text-sm dark:border-slate-700 dark:text-slate-200"
+                    className="hidden rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-orange-500 hover:text-orange-500 disabled:opacity-50 sm:inline-flex dark:border-slate-700 dark:text-slate-200"
                   >
                     {isSigningOut ? "Signing out..." : "Sign out"}
                   </button>
+
+                  {/* Mobile dropdown only */}
+                  <div className="sm:hidden">
+                    <button
+                      type="button"
+                      aria-expanded={accountMenuOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setAccountMenuOpen((prev) => !prev)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <User size={15} />
+                      <span>Account</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform ${accountMenuOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+
+                    {accountMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2 w-44 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <Link
+                          href="/account"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-orange-500 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          My account
+                        </Link>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isSigningOut}
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            void handleSignOut();
+                          }}
+                          className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-orange-500 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          {isSigningOut ? "Signing out..." : "Sign out"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
+                  {/* Desktop */}
                   <Link
                     href="/auth/signin"
                     className="hidden rounded-full px-3 py-2 text-sm font-semibold text-slate-700 transition hover:text-orange-500 sm:block dark:text-slate-200"
@@ -145,25 +227,67 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
 
                   <Link
                     href="/auth/signup"
-                    className="rounded-full bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-orange-600 sm:px-5 sm:text-sm"
+                    className="hidden rounded-full bg-orange-500 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 sm:inline-flex"
                   >
                     Sign up
                   </Link>
+
+                  {/* Mobile dropdown only */}
+                  <div className="sm:hidden">
+                    <button
+                      type="button"
+                      aria-expanded={accountMenuOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setAccountMenuOpen((prev) => !prev)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-orange-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-orange-600"
+                    >
+                      <span>Account</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform ${accountMenuOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+
+                    {accountMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2 w-40 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <Link
+                          href="/auth/signin"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-orange-500 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          Sign in
+                        </Link>
+
+                        <Link
+                          href="/auth/signup"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block px-4 py-2.5 text-sm font-semibold text-orange-500 transition hover:bg-slate-50 dark:hover:bg-slate-800"
+                        >
+                          Sign up
+                        </Link>
+                      </div>
+                    )}
+                  </div>
                 </>
               ))}
           </div>
         </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
-        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+      <main className="mx-auto max-w-7xl px-4 pb-20 pt-10 sm:px-8 sm:pb-24 sm:pt-20">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end lg:gap-8">
           <div>
-            <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
+            <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-6xl">
               Explore the models
               <span className="text-orange-500">. Make them real.</span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-400 sm:text-base">
+            <p className="mt-4 max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-400 sm:mt-5 sm:text-base">
               Inspect each design in 3D, configure a physical print, and get an
               estimated price before placing your order.
             </p>
@@ -184,6 +308,7 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
+                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X size={16} />
               </button>
@@ -191,13 +316,13 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
           </label>
         </div>
 
-        <div className="mt-10 flex flex-wrap gap-2">
+        <div className="mt-8 flex flex-wrap gap-2 sm:mt-10">
           {categories.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setCategory(item)}
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+              className={`min-h-10 rounded-full px-4 py-2 text-xs font-semibold transition ${
                 category === item
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-white text-slate-600 hover:text-orange-500 dark:bg-slate-900 dark:text-slate-400"
@@ -209,7 +334,7 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
         </div>
 
         {filtered.length ? (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
             {filtered.map((product) => (
               <button
                 key={product.id}
@@ -217,7 +342,7 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
                 onClick={() => openModel(product)}
                 className="group overflow-hidden rounded-3xl bg-white text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:bg-slate-900"
               >
-                <div className="relative flex h-64 items-center justify-center overflow-hidden bg-gradient-to-br from-slate-100 via-slate-200 to-orange-100 dark:from-slate-800 dark:via-slate-900 dark:to-orange-950/40">
+                <div className="relative flex h-56 items-center justify-center overflow-hidden bg-gradient-to-br from-slate-100 via-slate-200 to-orange-100 sm:h-64 dark:from-slate-800 dark:via-slate-900 dark:to-orange-950/40">
                   <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(100,116,139,.2)_1px,transparent_1px),linear-gradient(90deg,rgba(100,116,139,.2)_1px,transparent_1px)] [background-size:24px_24px]" />
 
                   <div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] border border-white/70 bg-white/70 text-orange-500 shadow-xl backdrop-blur-md transition duration-500 group-hover:rotate-6 group-hover:scale-110 dark:border-white/10 dark:bg-slate-950/60">
@@ -229,8 +354,8 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
                   </span>
                 </div>
 
-                <div className="p-6">
-                  <h2 className="mt-2 text-xl font-semibold tracking-tight">
+                <div className="p-5 sm:p-6">
+                  <h2 className="mt-1 text-lg font-semibold tracking-tight sm:mt-2 sm:text-xl">
                     {product.title}
                   </h2>
 
@@ -238,7 +363,7 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
                     {product.description}
                   </p>
 
-                  <p className="mt-6 text-xs font-semibold text-slate-900 dark:text-white">
+                  <p className="mt-5 text-xs font-semibold text-slate-900 sm:mt-6 dark:text-white">
                     Inspect model <span className="text-orange-500">↗</span>
                   </p>
                 </div>

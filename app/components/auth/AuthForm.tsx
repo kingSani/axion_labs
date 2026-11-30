@@ -214,9 +214,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
   };
 
   return (
-    <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-3 sm:px-8 lg:px-5 xl:px-8">
+    <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
       <div className="mb-5">
-        <Link href="/" className="inline-flex items-center">
+        <Link href="/" className="inline-flex min-h-10 items-center">
           <Image
             src="/axion-logo.svg"
             alt="Axion Labs"
@@ -250,7 +250,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         className={shake ? "auth-shake" : ""}
       >
         {isSignup && (
-          <div className="mb-3">
+          <div className="mb-3.5">
             <label
               htmlFor="name"
               className="mb-1.5 block text-xs font-medium text-zinc-700"
@@ -277,7 +277,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
           </div>
         )}
 
-        <div className="mb-3">
+        <div className="mb-3.5">
           <label
             htmlFor="email"
             className="mb-1.5 block text-xs font-medium text-zinc-700"
@@ -313,7 +313,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
             </label>
           </div>
 
-          <div className="relative">
+          <div className="relative flex items-center">
             <input
               id="password"
               name="password"
@@ -332,7 +332,8 @@ export default function AuthForm({ mode }: AuthFormProps) {
             <button
               type="button"
               onClick={() => setShowPassword((current) => !current)}
-              className="absolute inset-y-0 right-3.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-900"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-1.5 flex h-9 px-2.5 items-center justify-center rounded-md text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -385,7 +386,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="flex h-11 w-full items-center justify-center rounded-lg bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-11 w-full items-center justify-center rounded-lg bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (
             <span className="flex items-center gap-2">
@@ -404,13 +405,13 @@ export default function AuthForm({ mode }: AuthFormProps) {
         {isSignup ? "Already have an account?" : "New to Axion Labs?"}{" "}
         <Link
           href={isSignup ? "/auth/signin" : "/auth/signup"}
-          className="font-semibold text-zinc-950 transition hover:text-orange-600"
+          className="inline-block py-1 font-semibold text-zinc-950 transition hover:text-orange-600"
         >
           {isSignup ? "Sign in" : "Create an account"}
         </Link>
       </p>
 
-      <p className="mt-5 text-center text-[10px] leading-4 text-zinc-400">
+      <p className="mt-4 text-center text-[10px] leading-4 text-zinc-400">
         By continuing, you agree to Axion Labs&apos; terms and privacy policy.
       </p>
 

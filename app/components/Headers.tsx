@@ -3,19 +3,64 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
+
+const navLinks = [
+  { href: "/store", label: "3D Store" },
+  { href: "/challenges", label: "Challenges" },
+  { href: "#services", label: "Services" },
+  { href: "#about", label: "About" },
+];
 
 export default function Headers() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
 
     try {
-      await authClient.signOut();
+      const { error } = await authClient.signOut();
+      if (error) {
+        console.error("Sign out failed:", error);
+        return;
+      }
+
+      setMenuOpen(false);
       router.replace("/");
       router.refresh();
     } catch (error) {
@@ -26,35 +71,36 @@ export default function Headers() {
   };
 
   return (
-    <header className="relative z-20">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-        <Link href="/" aria-label="Axion Labs home">
+    <header ref={headerRef} className="relative z-30">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
+        <Link href="/" aria-label="Axion Labs home" className="shrink-0">
           <Image
             src="/axion-logo.svg"
             alt="Axion Labs"
             width={48}
             height={48}
             priority
-            className="h-11 w-11 object-contain"
+            className="h-10 w-10 object-contain sm:h-11 sm:w-11"
           />
         </Link>
 
         <div className="hidden items-center gap-9 text-sm font-medium text-slate-600 md:flex dark:text-slate-400">
-          <Link href="/store" className="transition hover:text-orange-500">
-            3D Store
-          </Link>
-          <a href="#services" className="transition hover:text-orange-500">
-            Services
-          </a>
-          <a href="#about" className="transition hover:text-orange-500">
-            About
-          </a>
+          {navLinks.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="transition hover:text-orange-500"
+            >
+              {item.label}
+            </Link>
+          ))}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {!isPending &&
             (session ? (
               <>
+                {/* Desktop */}
                 <Link
                   href="/account"
                   className="hidden text-sm font-semibold text-slate-700 transition hover:text-orange-500 sm:block dark:text-slate-300"
@@ -66,13 +112,14 @@ export default function Headers() {
                   type="button"
                   onClick={handleSignOut}
                   disabled={isSigningOut}
-                  className="rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-orange-500 hover:text-orange-500 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
+                  className="hidden rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-orange-500 hover:text-orange-500 disabled:opacity-50 sm:inline-flex dark:border-slate-700 dark:text-slate-200"
                 >
                   {isSigningOut ? "Signing out..." : "Sign out"}
                 </button>
               </>
             ) : (
               <>
+                {/* Desktop */}
                 <Link
                   href="/auth/signin"
                   className="hidden rounded-full px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:text-orange-500 sm:block dark:text-slate-200"
@@ -82,14 +129,95 @@ export default function Headers() {
 
                 <Link
                   href="/auth/signup"
-                  className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                  className="hidden rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 sm:inline-flex"
                 >
                   Sign up
                 </Link>
               </>
             ))}
+
+          {/* Mobile dropdown trigger */}
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-header-menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-orange-500 hover:text-orange-500 md:hidden dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-200"
+          >
+            {menuOpen ? <X size={16} /> : <Menu size={16} />}
+            <span>Menu</span>
+            <ChevronDown
+              size={14}
+              className={`transition-transform ${menuOpen ? "rotate-180" : ""}`}
+            />
+          </button>
         </div>
       </nav>
+
+      {/* Mobile dropdown panel */}
+      {menuOpen && (
+        <div
+          id="mobile-header-menu"
+          className="mx-4 mt-1 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur-xl md:hidden dark:border-slate-800 dark:bg-slate-950/95"
+        >
+          <div className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="flex flex-col gap-1 pb-3">
+              {navLinks.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-orange-500 dark:text-slate-200 dark:hover:bg-slate-900"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+
+            {!isPending && (
+              <div className="flex flex-col gap-2 pt-3">
+                {session ? (
+                  <>
+                    <Link
+                      href="/account"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-11 items-center justify-center rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700 dark:text-slate-100"
+                    >
+                      My account
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      disabled={isSigningOut}
+                      className="flex min-h-11 items-center justify-center rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50 dark:bg-white dark:text-slate-900"
+                    >
+                      {isSigningOut ? "Signing out..." : "Sign out"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/auth/signin"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-11 items-center justify-center rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700 dark:text-slate-100"
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href="/auth/signup"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-11 items-center justify-center rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                    >
+                      Sign up
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

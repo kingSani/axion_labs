@@ -54,7 +54,6 @@ export default function ModelSidebar({
     setMeasurements(value);
   }, []);
 
-  // Close on Escape key
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -217,25 +216,27 @@ export default function ModelSidebar({
     >
       <div className="flex h-full w-full flex-col overflow-y-auto bg-white shadow-2xl md:mx-auto md:max-w-6xl md:flex-row md:overflow-hidden md:rounded-3xl xl:max-w-7xl dark:bg-slate-950">
         {/* Mobile-only sticky top bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-5 py-4 backdrop-blur-xl md:hidden dark:border-slate-800 dark:bg-slate-950/90">
-          <div>
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xl sm:px-5 md:hidden dark:border-slate-800 dark:bg-slate-950/95">
+          <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-orange-500">
               Model preview
             </p>
-            <p className="mt-1 text-sm font-semibold">{product.title}</p>
+            <p className="mt-0.5 truncate text-sm font-semibold">
+              {product.title}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close model details"
-            className="rounded-full bg-slate-100 p-2 transition hover:bg-orange-100 dark:bg-slate-900 dark:hover:bg-orange-500/20"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 transition hover:bg-orange-100 dark:bg-slate-900 dark:hover:bg-orange-500/20"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* LEFT PANE (non-mobile): 3D Model Viewer */}
-        <div className="relative h-80 shrink-0 bg-gradient-to-br from-slate-100 to-orange-50 sm:h-96 md:h-full md:min-w-0 md:flex-1 dark:from-slate-900 dark:to-orange-950/20">
+        {/* LEFT PANE: 3D Model Viewer */}
+        <div className="relative h-72 shrink-0 bg-gradient-to-br from-slate-100 to-orange-50 sm:h-96 md:h-full md:min-w-0 md:flex-1 dark:from-slate-900 dark:to-orange-950/20">
           <div className="pointer-events-none hidden md:block">
             <div className="absolute left-6 top-6 z-10 rounded-2xl bg-white/85 px-4 py-2.5 backdrop-blur-md dark:bg-slate-950/80">
               <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -249,14 +250,13 @@ export default function ModelSidebar({
             onMeasurements={handleMeasurements}
           />
 
-          <div className="pointer-events-none absolute bottom-4 left-5 flex items-center gap-2 rounded-full bg-white/80 px-3 py-2 text-[10px] font-medium text-slate-600 backdrop-blur md:bottom-6 md:left-6 dark:bg-slate-950/80 dark:text-slate-300">
-            <Rotate3D size={13} /> Drag to rotate · Scroll to zoom
+          <div className="pointer-events-none absolute bottom-3 left-4 flex items-center gap-2 rounded-full bg-white/85 px-3 py-1.5 text-[10px] font-medium text-slate-600 backdrop-blur sm:bottom-6 sm:left-6 sm:py-2 dark:bg-slate-950/85 dark:text-slate-300">
+            <Rotate3D size={13} /> Drag to rotate · Pinch/scroll to zoom
           </div>
         </div>
 
-        {/* RIGHT PANE (non-mobile): Scrollable Configuration Sidebar */}
+        {/* RIGHT PANE: Scrollable Configuration Sidebar */}
         <aside className="flex w-full flex-col md:h-full md:w-[420px] md:shrink-0 md:overflow-y-auto md:border-l md:border-slate-200 lg:w-[460px] dark:md:border-slate-800">
-          {/* Desktop sticky header inside sidebar */}
           <div className="sticky top-0 z-20 hidden items-center justify-between border-b border-slate-200 bg-white/90 px-6 py-4 backdrop-blur-xl md:flex dark:border-slate-800 dark:bg-slate-950/90">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-orange-500">
@@ -274,12 +274,12 @@ export default function ModelSidebar({
             </button>
           </div>
 
-          <div className="space-y-7 px-5 py-7 sm:px-7 md:px-6">
+          <div className="space-y-6 px-4 py-6 sm:space-y-7 sm:px-7 sm:py-7 md:px-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-500">
                 {product.category}
               </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+              <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
                 {product.title}
               </h2>
               <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-400">
@@ -300,10 +300,10 @@ export default function ModelSidebar({
                   ].map(([label, value]) => (
                     <div
                       key={label}
-                      className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"
+                      className="rounded-xl bg-slate-100 p-2.5 sm:p-3 dark:bg-slate-900"
                     >
                       <p className="text-[10px] text-slate-500">{label}</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums">
+                      <p className="mt-1 text-xs font-semibold tabular-nums sm:text-sm">
                         {Number(value).toLocaleString()}{" "}
                         <span className="text-[10px] font-normal text-slate-500">
                           mm
@@ -361,14 +361,14 @@ export default function ModelSidebar({
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
                     Print scale
                   </p>
-                  <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-3 dark:border-slate-800">
+                  <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-1.5 dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() =>
                         setScalePercent((value) => Math.max(50, value - 10))
                       }
                       aria-label="Decrease scale"
-                      className="text-slate-500 hover:text-orange-500"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-orange-500 dark:hover:bg-slate-800"
                     >
                       <Minus size={15} />
                     </button>
@@ -381,7 +381,7 @@ export default function ModelSidebar({
                         setScalePercent((value) => Math.min(150, value + 10))
                       }
                       aria-label="Increase scale"
-                      className="text-slate-500 hover:text-orange-500"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-orange-500 dark:hover:bg-slate-800"
                     >
                       <Plus size={15} />
                     </button>
@@ -391,14 +391,14 @@ export default function ModelSidebar({
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
                     Quantity
                   </p>
-                  <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-3 dark:border-slate-800">
+                  <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-1.5 dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() =>
                         setQuantity((value) => Math.max(1, value - 1))
                       }
                       aria-label="Decrease quantity"
-                      className="text-slate-500 hover:text-orange-500"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-orange-500 dark:hover:bg-slate-800"
                     >
                       <Minus size={15} />
                     </button>
@@ -411,7 +411,7 @@ export default function ModelSidebar({
                         setQuantity((value) => Math.min(50, value + 1))
                       }
                       aria-label="Increase quantity"
-                      className="text-slate-500 hover:text-orange-500"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-orange-500 dark:hover:bg-slate-800"
                     >
                       <Plus size={15} />
                     </button>
@@ -431,7 +431,7 @@ export default function ModelSidebar({
                 onChange={(event) => setNotes(event.target.value)}
                 rows={3}
                 placeholder="Describe any changes you need. You can request a custom quote below."
-                className="mt-3 w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900"
+                className="mt-3 w-full resize-y rounded-2xl border border-slate-200 bg-white p-3.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-orange-500 sm:p-4 dark:border-slate-800 dark:bg-slate-900"
               />
               <p className="mt-2 text-[10px] leading-5 text-slate-500">
                 Scale, material, colour and quantity are priced automatically.
@@ -440,7 +440,7 @@ export default function ModelSidebar({
               </p>
             </section>
 
-            <section className="rounded-2xl bg-slate-100 p-5 dark:bg-slate-900">
+            <section className="rounded-2xl bg-slate-100 p-4 sm:p-5 dark:bg-slate-900">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Estimated filament usage</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -452,7 +452,7 @@ export default function ModelSidebar({
               <div className="mt-4 flex items-end justify-between gap-3">
                 <div>
                   <p className="text-xs text-slate-500">Estimated total</p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight">
+                  <p className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
                     {priceKobo === null ? "—" : formatNaira(priceKobo)}
                   </p>
                 </div>
@@ -485,7 +485,7 @@ export default function ModelSidebar({
                 type="button"
                 onClick={startCheckout}
                 disabled={busy !== null || priceKobo === null}
-                className="flex h-12 items-center justify-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy === "checkout" ? (
                   <LoaderCircle className="animate-spin" size={16} />
@@ -496,7 +496,7 @@ export default function ModelSidebar({
                 type="button"
                 onClick={requestQuote}
                 disabled={busy !== null || notes.trim().length < 10}
-                className="h-12 rounded-full border border-slate-300 px-5 text-sm font-semibold transition hover:border-orange-500 hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
+                className="min-h-12 rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold transition hover:border-orange-500 hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
               >
                 {busy === "quote" ? "Sending request…" : "Request custom quote"}
               </button>

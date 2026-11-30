@@ -7,10 +7,12 @@ import AppearanceSettings from "./AppearanceSettings";
 import DeleteAccount from "./DeleteAccount";
 
 export default function SettingsTab({ user }: { user: AccountUser }) {
-  return <div className="space-y-6">
-    <ProfileSettings user={user} />
-    <SecuritySettings />
-    <AppearanceSettings />
-    <DeleteAccount />
-  </div>;
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <ProfileSettings user={user} />
+      <SecuritySettings />
+      <AppearanceSettings />
+      <DeleteAccount />
+    </div>
+  );
 }

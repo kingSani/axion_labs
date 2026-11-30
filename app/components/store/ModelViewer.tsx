@@ -93,10 +93,10 @@ export default function ModelViewer({
   onMeasurements: (measurements: ModelMeasurements) => void;
 }) {
   return (
-    <div className="h-full min-h-72 w-full">
+    <div className="h-full min-h-72 w-full touch-none">
       <Canvas
         camera={{ position: [3, 2.5, 4], fov: 38 }}
-        dpr={[1, 1.75]}
+        dpr={[1, 1.5]}
         gl={{ antialias: true, alpha: true, toneMappingExposure: 1.3 }}
       >
         <ambientLight intensity={0.4} />
@@ -109,7 +109,7 @@ export default function ModelViewer({
           intensity={3}
           color="#ffffff"
         />
-        {/* your existing warm accent, as a gentle fill */}
+        {/* warm accent fill */}
         <directionalLight
           position={[-4, 2, 3]}
           intensity={0.8}
