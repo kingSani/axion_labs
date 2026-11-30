@@ -54,6 +54,15 @@ export default function ModelSidebar({
     setMeasurements(value);
   }, []);
 
+  // Close on Escape key
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -201,13 +210,14 @@ export default function ModelSidebar({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-sm md:p-4 lg:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <aside className="flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-white shadow-2xl dark:bg-slate-950">
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-5 py-4 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/90 sm:px-7">
+      <div className="flex h-full w-full flex-col overflow-y-auto bg-white shadow-2xl md:mx-auto md:max-w-6xl md:flex-row md:overflow-hidden md:rounded-3xl xl:max-w-7xl dark:bg-slate-950">
+        {/* Mobile-only sticky top bar */}
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-5 py-4 backdrop-blur-xl md:hidden dark:border-slate-800 dark:bg-slate-950/90">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-orange-500">
               Model preview
@@ -224,244 +234,276 @@ export default function ModelSidebar({
           </button>
         </div>
 
-        <div className="relative h-80 shrink-0 bg-gradient-to-br from-slate-100 to-orange-50 dark:from-slate-900 dark:to-orange-950/20 sm:h-96">
+        {/* LEFT PANE (non-mobile): 3D Model Viewer */}
+        <div className="relative h-80 shrink-0 bg-gradient-to-br from-slate-100 to-orange-50 sm:h-96 md:h-full md:min-w-0 md:flex-1 dark:from-slate-900 dark:to-orange-950/20">
+          <div className="pointer-events-none hidden md:block">
+            <div className="absolute left-6 top-6 z-10 rounded-2xl bg-white/85 px-4 py-2.5 backdrop-blur-md dark:bg-slate-950/80">
+              <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {product.title}
+              </p>
+            </div>
+          </div>
+
           <ModelViewer
             url={product.modelUrl}
             onMeasurements={handleMeasurements}
           />
-          <div className="pointer-events-none absolute bottom-4 left-5 flex items-center gap-2 rounded-full bg-white/80 px-3 py-2 text-[10px] font-medium text-slate-600 backdrop-blur dark:bg-slate-950/80 dark:text-slate-300">
+
+          <div className="pointer-events-none absolute bottom-4 left-5 flex items-center gap-2 rounded-full bg-white/80 px-3 py-2 text-[10px] font-medium text-slate-600 backdrop-blur md:bottom-6 md:left-6 dark:bg-slate-950/80 dark:text-slate-300">
             <Rotate3D size={13} /> Drag to rotate · Scroll to zoom
           </div>
         </div>
 
-        <div className="space-y-7 px-5 py-7 sm:px-7">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-500">
-              {product.category}
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight">
-              {product.title}
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-400">
-              {product.description}
-            </p>
+        {/* RIGHT PANE (non-mobile): Scrollable Configuration Sidebar */}
+        <aside className="flex w-full flex-col md:h-full md:w-[420px] md:shrink-0 md:overflow-y-auto md:border-l md:border-slate-200 lg:w-[460px] dark:md:border-slate-800">
+          {/* Desktop sticky header inside sidebar */}
+          <div className="sticky top-0 z-20 hidden items-center justify-between border-b border-slate-200 bg-white/90 px-6 py-4 backdrop-blur-xl md:flex dark:border-slate-800 dark:bg-slate-950/90">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-orange-500">
+                Print configuration
+              </p>
+              <p className="mt-0.5 text-sm font-semibold">{product.title}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close model details"
+              className="rounded-full bg-slate-100 p-2 transition hover:bg-orange-100 dark:bg-slate-900 dark:hover:bg-orange-500/20"
+            >
+              <X size={18} />
+            </button>
           </div>
 
-          <section>
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-              <Ruler size={16} className="text-orange-500" /> Model dimensions
+          <div className="space-y-7 px-5 py-7 sm:px-7 md:px-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-500">
+                {product.category}
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+                {product.title}
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-400">
+                {product.description}
+              </p>
             </div>
-            {measurements ? (
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  ["Width", measurements.widthMm],
-                  ["Height", measurements.heightMm],
-                  ["Depth", measurements.depthMm],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"
-                  >
-                    <p className="text-[10px] text-slate-500">{label}</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">
-                      {Number(value).toLocaleString()}{" "}
-                      <span className="text-[10px] font-normal text-slate-500">
-                        mm
-                      </span>
-                    </p>
-                  </div>
-                ))}
+
+            <section>
+              <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                <Ruler size={16} className="text-orange-500" /> Model dimensions
               </div>
-            ) : (
-              <p className="rounded-xl bg-slate-100 p-4 text-xs text-slate-500 dark:bg-slate-900">
-                Measuring model geometry…
+              {measurements ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    ["Width", measurements.widthMm],
+                    ["Height", measurements.heightMm],
+                    ["Depth", measurements.depthMm],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"
+                    >
+                      <p className="text-[10px] text-slate-500">{label}</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums">
+                        {Number(value).toLocaleString()}{" "}
+                        <span className="text-[10px] font-normal text-slate-500">
+                          mm
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-slate-100 p-4 text-xs text-slate-500 dark:bg-slate-900">
+                  Measuring model geometry…
+                </p>
+              )}
+              <p className="mt-2 text-[10px] leading-5 text-slate-500">
+                Dimensions are calculated from the GLB bounding box. GLB files
+                should be exported using standard glTF metre units.
+              </p>
+            </section>
+
+            <section className="space-y-4">
+              <h3 className="text-sm font-semibold">Configure your print</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Filament
+                  <select
+                    value={material}
+                    onChange={(event) =>
+                      setMaterial(event.target.value as PrintMaterial)
+                    }
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  >
+                    {Object.entries(MATERIALS).map(([key, item]) => (
+                      <option key={key} value={key}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Colour
+                  <select
+                    value={color}
+                    onChange={(event) => setColor(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  >
+                    {colors.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Print scale
+                  </p>
+                  <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-3 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setScalePercent((value) => Math.max(50, value - 10))
+                      }
+                      aria-label="Decrease scale"
+                      className="text-slate-500 hover:text-orange-500"
+                    >
+                      <Minus size={15} />
+                    </button>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {scalePercent}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setScalePercent((value) => Math.min(150, value + 10))
+                      }
+                      aria-label="Increase scale"
+                      className="text-slate-500 hover:text-orange-500"
+                    >
+                      <Plus size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Quantity
+                  </p>
+                  <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-3 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuantity((value) => Math.max(1, value - 1))
+                      }
+                      aria-label="Decrease quantity"
+                      className="text-slate-500 hover:text-orange-500"
+                    >
+                      <Minus size={15} />
+                    </button>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuantity((value) => Math.min(50, value + 1))
+                      }
+                      aria-label="Increase quantity"
+                      className="text-slate-500 hover:text-orange-500"
+                    >
+                      <Plus size={15} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <label className="text-sm font-semibold" htmlFor="custom-request">
+                Custom modifications{" "}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <textarea
+                id="custom-request"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                placeholder="Describe any changes you need. You can request a custom quote below."
+                className="mt-3 w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900"
+              />
+              <p className="mt-2 text-[10px] leading-5 text-slate-500">
+                Scale, material, colour and quantity are priced automatically.
+                More involved design changes can be sent for a separate
+                quotation.
+              </p>
+            </section>
+
+            <section className="rounded-2xl bg-slate-100 p-5 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>Estimated filament usage</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {weightGrams === null
+                    ? "Calculating…"
+                    : `${weightGrams} g / unit`}
+                </span>
+              </div>
+              <div className="mt-4 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs text-slate-500">Estimated total</p>
+                  <p className="mt-1 text-2xl font-semibold tracking-tight">
+                    {priceKobo === null ? "—" : formatNaira(priceKobo)}
+                  </p>
+                </div>
+                <p className="text-right text-[10px] leading-5 text-slate-500">
+                  For {quantity} {quantity === 1 ? "print" : "prints"}
+                  <br />
+                  Final quote may vary after slicing.
+                </p>
+              </div>
+            </section>
+
+            {message && (
+              <p
+                role="status"
+                className="rounded-xl bg-orange-50 p-3 text-xs leading-5 text-orange-800 dark:bg-orange-500/10 dark:text-orange-200"
+              >
+                {message}
               </p>
             )}
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">
-              Dimensions are calculated from the GLB bounding box. GLB files
-              should be exported using standard glTF metre units.
-            </p>
-          </section>
 
-          <section className="space-y-4">
-            <h3 className="text-sm font-semibold">Configure your print</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Filament
-                <select
-                  value={material}
-                  onChange={(event) =>
-                    setMaterial(event.target.value as PrintMaterial)
-                  }
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
-                >
-                  {Object.entries(MATERIALS).map(([key, item]) => (
-                    <option key={key} value={key}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Colour
-                <select
-                  value={color}
-                  onChange={(event) => setColor(event.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
-                >
-                  {colors.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Print scale
-                </p>
-                <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-3 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setScalePercent((value) => Math.max(50, value - 10))
-                    }
-                    aria-label="Decrease scale"
-                    className="text-slate-500 hover:text-orange-500"
-                  >
-                    <Minus size={15} />
-                  </button>
-                  <span className="text-sm font-semibold tabular-nums">
-                    {scalePercent}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setScalePercent((value) => Math.min(150, value + 10))
-                    }
-                    aria-label="Increase scale"
-                    className="text-slate-500 hover:text-orange-500"
-                  >
-                    <Plus size={15} />
-                  </button>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Quantity
-                </p>
-                <div className="mt-2 flex h-11 items-center justify-between rounded-xl border border-slate-200 px-3 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setQuantity((value) => Math.max(1, value - 1))
-                    }
-                    aria-label="Decrease quantity"
-                    className="text-slate-500 hover:text-orange-500"
-                  >
-                    <Minus size={15} />
-                  </button>
-                  <span className="text-sm font-semibold tabular-nums">
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setQuantity((value) => Math.min(50, value + 1))
-                    }
-                    aria-label="Increase quantity"
-                    className="text-slate-500 hover:text-orange-500"
-                  >
-                    <Plus size={15} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <label className="text-sm font-semibold" htmlFor="custom-request">
-              Custom modifications{" "}
-              <span className="font-normal text-slate-400">(optional)</span>
-            </label>
-            <textarea
-              id="custom-request"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              rows={3}
-              placeholder="Describe any changes you need. You can request a custom quote below."
-              className="mt-3 w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-orange-500 dark:border-slate-800 dark:bg-slate-900"
-            />
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">
-              Scale, material, colour and quantity are priced automatically.
-              More involved design changes can be sent for a separate quotation.
-            </p>
-          </section>
-
-          <section className="rounded-2xl bg-slate-100 p-5 dark:bg-slate-900">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Estimated filament usage</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {weightGrams === null
-                  ? "Calculating…"
-                  : `${weightGrams} g / unit`}
-              </span>
-            </div>
-            <div className="mt-4 flex items-end justify-between gap-3">
-              <div>
-                <p className="text-xs text-slate-500">Estimated total</p>
-                <p className="mt-1 text-2xl font-semibold tracking-tight">
-                  {priceKobo === null ? "—" : formatNaira(priceKobo)}
-                </p>
-              </div>
-              <p className="text-right text-[10px] leading-5 text-slate-500">
-                For {quantity} {quantity === 1 ? "print" : "prints"}
-                <br />
-                Final quote may vary after slicing.
+            {!isPending && !session?.user?.id && (
+              <p className="flex items-center gap-2 text-xs text-slate-500">
+                <LockKeyhole size={14} /> Sign in is required before payment or
+                quote requests.
               </p>
+            )}
+
+            <div className="grid gap-3 pb-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={startCheckout}
+                disabled={busy !== null || priceKobo === null}
+                className="flex h-12 items-center justify-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy === "checkout" ? (
+                  <LoaderCircle className="animate-spin" size={16} />
+                ) : null}
+                Buy physical print
+              </button>
+              <button
+                type="button"
+                onClick={requestQuote}
+                disabled={busy !== null || notes.trim().length < 10}
+                className="h-12 rounded-full border border-slate-300 px-5 text-sm font-semibold transition hover:border-orange-500 hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
+              >
+                {busy === "quote" ? "Sending request…" : "Request custom quote"}
+              </button>
             </div>
-          </section>
-
-          {message && (
-            <p
-              role="status"
-              className="rounded-xl bg-orange-50 p-3 text-xs leading-5 text-orange-800 dark:bg-orange-500/10 dark:text-orange-200"
-            >
-              {message}
-            </p>
-          )}
-
-          {!isPending && !session?.user?.id && (
-            <p className="flex items-center gap-2 text-xs text-slate-500">
-              <LockKeyhole size={14} /> Sign in is required before payment or
-              quote requests.
-            </p>
-          )}
-
-          <div className="grid gap-3 pb-4 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={startCheckout}
-              disabled={busy !== null || priceKobo === null}
-              className="flex h-12 items-center justify-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy === "checkout" ? (
-                <LoaderCircle className="animate-spin" size={16} />
-              ) : null}
-              Buy physical print
-            </button>
-            <button
-              type="button"
-              onClick={requestQuote}
-              disabled={busy !== null || notes.trim().length < 10}
-              className="h-12 rounded-full border border-slate-300 px-5 text-sm font-semibold transition hover:border-orange-500 hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
-            >
-              {busy === "quote" ? "Sending request…" : "Request custom quote"}
-            </button>
           </div>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   );
 }

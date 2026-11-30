@@ -224,20 +224,12 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
                     <Box size={42} strokeWidth={1.2} />
                   </div>
 
-                  <span className="absolute bottom-4 left-4 rounded-full bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 backdrop-blur dark:bg-slate-950/70 dark:text-slate-300">
-                    Interactive 3D model
-                  </span>
-
                   <span className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-900 transition group-hover:bg-orange-500 group-hover:text-white dark:bg-slate-950 dark:text-white">
                     <ArrowUpRight size={17} />
                   </span>
                 </div>
 
                 <div className="p-6">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-500">
-                    {product.category}
-                  </p>
-
                   <h2 className="mt-2 text-xl font-semibold tracking-tight">
                     {product.title}
                   </h2>
