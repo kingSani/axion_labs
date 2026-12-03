@@ -218,3 +218,64 @@ export const attemptChunksTable = pgTable(
     pk: primaryKey({ columns: [table.attemptId, table.chunkIndex] }),
   }),
 );
+
+// ---------------------------------------------------------------------------
+// Community gallery (monthly themes + member submissions)
+// ---------------------------------------------------------------------------
+
+export const galleryThemesTable = pgTable(
+  "gallery_themes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    // One theme per calendar month, "YYYY-MM". Drives grouping and ordering.
+    monthKey: text("month_key").notNull().unique(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    // Members can only submit while this is true; the archive stays public either way.
+    submissionsOpen: boolean("submissions_open").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    monthIdx: index("gallery_themes_month_idx").on(table.monthKey),
+  }),
+);
+
+export const gallerySubmissionsTable = pgTable(
+  "gallery_submissions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    themeId: uuid("theme_id")
+      .notNull()
+      .references(() => galleryThemesTable.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => userInNeonAuth.id, {
+      onDelete: "set null",
+    }),
+    // Snapshot of the creator's name at submit time so the archive survives account deletion.
+    creatorName: text("creator_name").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    tools: text("tools").notNull().default(""),
+    tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    // R2 object keys under gallery/<userId>/. First image is the cover.
+    imageKeys: jsonb("image_keys").$type<string[]>().notNull(),
+    modelKey: text("model_key"),
+    modelFormat: text("model_format"), // "stl" | "glb"
+    // pending -> published | rejected
+    status: text("status").notNull().default("pending"),
+    featured: boolean("featured").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (table) => ({
+    themeStatusIdx: index("gallery_submissions_theme_status_idx").on(
+      table.themeId,
+      table.status,
+    ),
+    userIdx: index("gallery_submissions_user_idx").on(table.userId),
+  }),
+);

@@ -1,0 +1,700 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "09b2dd46-3578-4df8-b3af-2a723995bcd8",
+  "prevIds": [
+    "a3eda08f-b86a-4f11-9bca-a6d52da97e43"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "gallery_submissions"
+      ],
+      "writes": [
+        "s|tbl|public.gallery_submissions",
+        "n|tbl|public.gallery_submissions",
+        "e|tbl|public.gallery_submissions",
+        "n|rel|public.gallery_submissions",
+        "n|type|public.gallery_submissions",
+        "n|rel|public.gallery_submissions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "gallery_themes"
+      ],
+      "writes": [
+        "s|tbl|public.gallery_themes",
+        "n|tbl|public.gallery_themes",
+        "e|tbl|public.gallery_themes",
+        "n|rel|public.gallery_themes",
+        "n|type|public.gallery_themes",
+        "n|rel|public.gallery_themes_pkey",
+        "n|rel|public.gallery_themes_slug_key",
+        "n|rel|public.gallery_themes_month_key_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gallery_submissions",
+        "gallery_submissions_theme_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.gallery_submissions_theme_status_idx",
+        "n|idx|public.gallery_submissions_theme_status_idx",
+        "e|idx|public.gallery_submissions_theme_status_idx",
+        "n|rel|public.gallery_submissions_theme_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gallery_submissions",
+        "n|sch|public",
+        "n|col|public.gallery_submissions.theme_id",
+        "n|col|public.gallery_submissions.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gallery_submissions",
+        "gallery_submissions_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.gallery_submissions_user_idx",
+        "n|idx|public.gallery_submissions_user_idx",
+        "e|idx|public.gallery_submissions_user_idx",
+        "n|rel|public.gallery_submissions_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gallery_submissions",
+        "n|sch|public",
+        "n|col|public.gallery_submissions.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gallery_themes",
+        "gallery_themes_month_idx"
+      ],
+      "writes": [
+        "s|idx|public.gallery_themes_month_idx",
+        "n|idx|public.gallery_themes_month_idx",
+        "e|idx|public.gallery_themes_month_idx",
+        "n|rel|public.gallery_themes_month_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gallery_themes",
+        "n|sch|public",
+        "n|col|public.gallery_themes.month_key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "gallery_submissions"
+      ],
+      "writes": [
+        "s|fk|public.gallery_submissions.gallery_submissions_theme_id_gallery_themes_id_fkey",
+        "n|fk|public.gallery_submissions.gallery_submissions_theme_id_gallery_themes_id_fkey",
+        "e|fk|public.gallery_submissions.gallery_submissions_theme_id_gallery_themes_id_fkey",
+        "n|con|public.gallery_submissions.gallery_submissions_theme_id_gallery_themes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gallery_submissions",
+        "n|sch|public",
+        "n|tbl|public.gallery_themes",
+        "n|sch|public",
+        "n|col|public.gallery_submissions.theme_id",
+        "n|col|public.gallery_themes.id",
+        "e|uniqueness|public.gallery_themes.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "gallery_submissions"
+      ],
+      "writes": [
+        "s|fk|public.gallery_submissions.gallery_submissions_user_id_user_id_fkey",
+        "n|fk|public.gallery_submissions.gallery_submissions_user_id_user_id_fkey",
+        "e|fk|public.gallery_submissions.gallery_submissions_user_id_user_id_fkey",
+        "n|con|public.gallery_submissions.gallery_submissions_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gallery_submissions",
+        "n|sch|public",
+        "n|tbl|neon_auth.user",
+        "n|sch|neon_auth",
+        "n|col|public.gallery_submissions.user_id",
+        "n|col|neon_auth.user.id",
+        "e|uniqueness|neon_auth.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "gallery_submissions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "gallery_themes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "theme_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "creator_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "tools",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "tags",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "image_keys",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "model_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "model_format",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "featured",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "month_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "submissions_open",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "gallery_submissions_theme_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "theme_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "gallery_submissions_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "gallery_themes_month_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "month_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "gallery_submissions_theme_id_gallery_themes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "theme_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "gallery_themes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "gallery_submissions_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "neon_auth",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_submissions",
+        "name": "gallery_submissions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "gallery_themes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "gallery_themes_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gallery_themes",
+        "name": "gallery_themes_month_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "month_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

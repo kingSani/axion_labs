@@ -1,5 +1,5 @@
 import "server-only";
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 // Cloudflare R2 (S3-compatible). Used ONLY for challenge recordings;
@@ -57,4 +57,9 @@ export async function headChunk(key: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/** Removes one object. Used by the community gallery when a submission is deleted. */
+export async function deleteObject(key: string): Promise<void> {
+  await r2().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
 }

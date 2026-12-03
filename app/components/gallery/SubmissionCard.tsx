@@ -1,0 +1,45 @@
+import Image from "next/image";
+import Link from "next/link";
+
+export type CardProps = {
+  id: string;
+  themeSlug: string;
+  title: string;
+  creatorName: string;
+  coverUrl: string;
+  hasModel: boolean;
+  featured: boolean;
+};
+
+export default function SubmissionCard({ id, themeSlug, title, creatorName, coverUrl, hasModel, featured }: CardProps) {
+  return (
+    <Link
+      href={`/gallery/${themeSlug}/${id}`}
+      className="group overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
+        {/* unoptimized: images are pre-resized in the browser and served from R2, so we skip paid image optimisation */}
+        <Image
+          src={coverUrl}
+          alt={title}
+          fill
+          unoptimized
+          sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+          className="object-cover transition duration-300 group-hover:scale-105"
+        />
+        <div className="absolute left-3 top-3 flex gap-2">
+          {featured && (
+            <span className="rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-bold text-white">Featured</span>
+          )}
+          {hasModel && (
+            <span className="rounded-full bg-slate-900/80 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">3D</span>
+          )}
+        </div>
+      </div>
+      <div className="p-4">
+        <h3 className="truncate font-semibold tracking-tight group-hover:text-orange-500">{title}</h3>
+        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">by {creatorName}</p>
+      </div>
+    </Link>
+  );
+}

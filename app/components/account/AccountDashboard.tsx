@@ -65,10 +65,10 @@ export default function AccountDashboard({
             />
           </Link>
           <Link
-            href="/store"
+            href="/"
             className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-orange-500 dark:text-slate-300"
           >
-            <ArrowLeft size={16} /> Back to store
+            <ArrowLeft size={16} /> Back to home
           </Link>
         </div>
       </header>

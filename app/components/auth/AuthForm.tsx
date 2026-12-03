@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 
@@ -88,7 +89,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
   useEffect(() => {
     if (!sessionPending && session) {
-      router.replace("/store");
+      router.replace("/");
     }
   }, [session, sessionPending, router]);
 
@@ -103,6 +104,24 @@ export default function AuthForm({ mode }: AuthFormProps) {
     }
 
     setServerError("");
+  }
+
+  async function handleGoogleSignIn() {
+    setServerError("");
+    setSubmitting(true);
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: window.location.origin,
+      });
+      if (result.error) {
+        setServerError(result.error.message || "Google sign-in could not start.");
+        setSubmitting(false);
+      }
+    } catch (error) {
+      setServerError(error instanceof Error ? error.message : "Google sign-in could not start.");
+      setSubmitting(false);
+    }
   }
 
   function handleBlur(field: Field) {
@@ -174,7 +193,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.replace("/store");
+      router.replace("/");
       router.refresh();
     } catch (error) {
       setServerError(
@@ -226,6 +245,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
             className="h-8 w-auto"
           />
         </Link>
+        <Link href="/" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"><ArrowLeft size={14} /> Back to home</Link>
       </div>
 
       <div className="mb-5">
@@ -249,6 +269,16 @@ export default function AuthForm({ mode }: AuthFormProps) {
         noValidate
         className={shake ? "auth-shake" : ""}
       >
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={submitting}
+          className="mb-4 flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-zinc-200 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span aria-hidden="true" className="font-bold text-base text-blue-600">G</span>
+          Continue with Google
+        </button>
+        <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-zinc-400"><span className="h-px flex-1 bg-zinc-200" />or with email<span className="h-px flex-1 bg-zinc-200" /></div>
         {isSignup && (
           <div className="mb-3.5">
             <label

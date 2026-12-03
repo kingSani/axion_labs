@@ -6,6 +6,7 @@ import ServicesSection from "./components/ServicesSection";
 import Footer from "./components/Footer";
 import CTA from "./components/CTA";
 import Hero from "./components/Hero";
+import CommunitySection from "./components/CommunitySection";
 
 export default function Home() {
   return (
@@ -18,6 +19,8 @@ export default function Home() {
 
       {/* Marketplace */}
       <MarketplaceSection />
+
+      <CommunitySection />
 
       {/* Services */}
       <ServicesSection />

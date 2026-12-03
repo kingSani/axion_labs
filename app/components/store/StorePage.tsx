@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Box, ChevronDown, Search, User, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Box, ChevronDown, Search, User, X } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import ModelSidebar from "./ModelSidebar";
 import type { StoreProduct } from "./types";
@@ -140,9 +140,17 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
             />
           </Link>
 
-          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-500 sm:text-xs sm:tracking-[0.2em]">
-            Model store
-          </span>
+          <div className="flex flex-col items-center gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-orange-500 sm:text-xs sm:tracking-[0.2em]">Model store</span>
+            <details className="group relative">
+              <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-slate-600 transition hover:text-orange-500 dark:text-slate-300">Community<ChevronDown size={13} className="transition group-open:rotate-180" /></summary>
+              <div className="absolute left-1/2 top-full z-40 mt-2 w-44 -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                <Link href="/challenges" className="block rounded-xl px-3 py-2 text-sm hover:bg-slate-50 hover:text-orange-500 dark:hover:bg-slate-800">Challenges</Link>
+                <Link href="/gallery" className="block rounded-xl px-3 py-2 text-sm hover:bg-slate-50 hover:text-orange-500 dark:hover:bg-slate-800">Gallery</Link>
+                <Link href="/gallery#themes" className="block rounded-xl px-3 py-2 text-sm hover:bg-slate-50 hover:text-orange-500 dark:hover:bg-slate-800">Monthly themes</Link>
+              </div>
+            </details>
+          </div>
 
           <div
             ref={accountMenuRef}
@@ -278,6 +286,9 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
           </div>
         </nav>
       </header>
+      <div className="mx-auto max-w-7xl px-4 py-2 sm:px-8">
+        <Link href="/" className="inline-flex min-h-8 items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"><ArrowLeft size={14} /> Back to home</Link>
+      </div>
 
       <main className="mx-auto max-w-7xl px-4 pb-20 pt-10 sm:px-8 sm:pb-24 sm:pt-20">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end lg:gap-8">

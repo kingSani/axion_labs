@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { challengesTable } from "@/db/schema";
 import Headers from "@/app/components/Headers";
 import ChallengeAttempt from "@/app/components/challenges/ChallengeAttempt";
+import ChallengeDrawing from "@/app/components/challenges/ChallengeDrawing";
 import LeaderboardTable from "@/app/components/challenges/LeaderboardTable";
 import { getChallengeLeaderboard } from "@/lib/challenges/queries";
 
@@ -30,6 +31,8 @@ async function ChallengeContent({ params }: { params: Promise<{ slug: string }> 
       <p className="mt-3 text-sm font-semibold text-slate-600 capitalize dark:text-slate-300">
         {challenge.difficulty} · {challenge.material} · density {Number(challenge.densityGCm3)} g/cm³
       </p>
+
+      <ChallengeDrawing title={challenge.title} slug={challenge.slug} material={challenge.material} />
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px]">
         <ChallengeAttempt

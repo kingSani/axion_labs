@@ -2,20 +2,25 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Menu, X } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 
-const navLinks = [
+const navLinks: ({ href: string; label: string; children?: never } | { label: string; children: { href: string; label: string }[]; href?: never })[] = [
   { href: "/store", label: "3D Store" },
-  { href: "/challenges", label: "Challenges" },
-  { href: "#services", label: "Services" },
-  { href: "#about", label: "About" },
+  { label: "Community", children: [
+    { href: "/challenges", label: "Challenges" },
+    { href: "/gallery", label: "Gallery" },
+    { href: "/gallery#themes", label: "Monthly themes" },
+  ] },
+  { href: "/#services", label: "Services" },
+  { href: "/#about", label: "About" },
 ];
 
 export default function Headers() {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -85,14 +90,17 @@ export default function Headers() {
         </Link>
 
         <div className="hidden items-center gap-9 text-sm font-medium text-slate-600 md:flex dark:text-slate-400">
-          {navLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="transition hover:text-orange-500"
-            >
-              {item.label}
-            </Link>
+          {navLinks.map((item) => item.children ? (
+            <details key={item.label} className="group relative">
+              <summary className="flex cursor-pointer list-none items-center gap-1 transition hover:text-orange-500">
+                {item.label}<ChevronDown size={14} className="transition group-open:rotate-180" />
+              </summary>
+              <div className="absolute left-0 top-full z-40 mt-3 w-48 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                {item.children.map((child) => <Link key={child.href} href={child.href} className="block rounded-xl px-3 py-2.5 text-sm transition hover:bg-slate-50 hover:text-orange-500 dark:hover:bg-slate-800">{child.label}</Link>)}
+              </div>
+            </details>
+          ) : (
+            <Link key={item.href} href={item.href} className="transition hover:text-orange-500">{item.label}</Link>
           ))}
         </div>
 
@@ -155,6 +163,14 @@ export default function Headers() {
         </div>
       </nav>
 
+      {pathname !== "/" && (
+        <div className="mx-auto max-w-7xl px-4 pb-2 sm:px-6">
+          <Link href="/" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400">
+            <ArrowLeft size={14} /> Back to home
+          </Link>
+        </div>
+      )}
+
       {/* Mobile dropdown panel */}
       {menuOpen && (
         <div
@@ -163,7 +179,7 @@ export default function Headers() {
         >
           <div className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
             <div className="flex flex-col gap-1 pb-3">
-              {navLinks.map((item) => (
+              {navLinks.flatMap((item) => "children" in item && item.children ? item.children : [item]).map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
