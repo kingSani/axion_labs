@@ -4,9 +4,17 @@ import { Suspense } from "react";
 import Headers from "@/app/components/Headers";
 import SubmissionCard from "@/app/components/gallery/SubmissionCard";
 import { monthLabel } from "@/lib/gallery/keys";
-import { getAdjacentThemes, getThemeBySlug, listThemeSubmissions } from "@/lib/gallery/queries";
+import {
+  getAdjacentThemes,
+  getThemeBySlug,
+  listThemeSubmissions,
+} from "@/lib/gallery/queries";
 
-async function ThemeContent({ params }: { params: Promise<{ themeSlug: string }> }) {
+async function ThemeContent({
+  params,
+}: {
+  params: Promise<{ themeSlug: string }>;
+}) {
   const { themeSlug } = await params;
   const theme = await getThemeBySlug(themeSlug);
   if (!theme) notFound();
@@ -17,20 +25,34 @@ async function ThemeContent({ params }: { params: Promise<{ themeSlug: string }>
 
   return (
     <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-      <Link href="/gallery" className="text-sm font-semibold text-slate-500 hover:text-orange-500 dark:text-slate-400">
+      <Link
+        href="/gallery"
+        className="text-sm font-semibold text-slate-500 hover:text-orange-500 dark:text-slate-400"
+      >
         ← All themes
       </Link>
-      <p className="mt-4 text-xs font-bold uppercase tracking-wide text-orange-500">{monthLabel(theme.monthKey)}</p>
-      <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{theme.title}</h1>
-      <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">{theme.description}</p>
+      <p className="mt-4 text-xs font-bold uppercase tracking-wide text-orange-500">
+        {monthLabel(theme.monthKey)}
+      </p>
+      <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+        {theme.title}
+      </h1>
+      <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
+        {theme.description}
+      </p>
       {theme.submissionsOpen && (
-        <Link href="/gallery/submit" className="mt-5 inline-flex rounded-full bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600">
+        <Link
+          href="/gallery/submit"
+          className="mt-5 inline-flex rounded-full bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+        >
           Submit to this theme
         </Link>
       )}
 
       {submissions.length === 0 ? (
-        <p className="mt-12 text-sm text-slate-500 dark:text-slate-400">No designs have been published for this theme yet.</p>
+        <p className="mt-12 text-sm text-slate-500 dark:text-slate-400">
+          No designs have been published for this theme yet.
+        </p>
       ) : (
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {submissions.map((s) => (
@@ -40,18 +62,48 @@ async function ThemeContent({ params }: { params: Promise<{ themeSlug: string }>
       )}
 
       <nav className="mt-14 flex justify-between text-sm font-semibold">
-        {older ? <Link href={`/gallery/${older.slug}`} className="hover:text-orange-500">← {monthLabel(older.monthKey)}</Link> : <span />}
-        {newer ? <Link href={`/gallery/${newer.slug}`} className="hover:text-orange-500">{monthLabel(newer.monthKey)} →</Link> : <span />}
+        {older ? (
+          <Link
+            href={`/gallery/${older.slug}`}
+            className="hover:text-orange-500"
+          >
+            ← {monthLabel(older.monthKey)}
+          </Link>
+        ) : (
+          <span />
+        )}
+        {newer ? (
+          <Link
+            href={`/gallery/${newer.slug}`}
+            className="hover:text-orange-500"
+          >
+            {monthLabel(newer.monthKey)} →
+          </Link>
+        ) : (
+          <span />
+        )}
       </nav>
     </div>
   );
 }
 
-export default function ThemePage({ params }: { params: Promise<{ themeSlug: string }> }) {
+export default function ThemePage({
+  params,
+}: {
+  params: Promise<{ themeSlug: string }>;
+}) {
   return (
     <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Headers />
-      <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12"><div className="h-full rounded-3xl bg-white dark:bg-slate-900" /></div>}>
+      <Suspense fallback={null}>
+        <Headers />
+      </Suspense>
+      <Suspense
+        fallback={
+          <div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12">
+            <div className="h-full rounded-3xl bg-white dark:bg-slate-900" />
+          </div>
+        }
+      >
         <ThemeContent params={params} />
       </Suspense>
     </main>
