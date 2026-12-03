@@ -10,12 +10,18 @@ import ChallengeDrawing from "@/app/components/challenges/ChallengeDrawing";
 import LeaderboardTable from "@/app/components/challenges/LeaderboardTable";
 import { getChallengeLeaderboard } from "@/lib/challenges/queries";
 
-async function ChallengeContent({ params }: { params: Promise<{ slug: string }> }) {
+async function ChallengeContent({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   const { slug } = await params;
   const [challenge] = await db
     .select()
     .from(challengesTable)
-    .where(and(eq(challengesTable.slug, slug), eq(challengesTable.isActive, true)))
+    .where(
+      and(eq(challengesTable.slug, slug), eq(challengesTable.isActive, true)),
+    )
     .limit(1);
   if (!challenge) notFound();
 
@@ -23,16 +29,28 @@ async function ChallengeContent({ params }: { params: Promise<{ slug: string }> 
 
   return (
     <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-      <Link href="/challenges" className="text-sm font-semibold text-slate-500 hover:text-orange-500 dark:text-slate-400">
+      <Link
+        href="/challenges"
+        className="text-sm font-semibold text-slate-500 hover:text-orange-500 dark:text-slate-400"
+      >
         ← All challenges
       </Link>
-      <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{challenge.title}</h1>
-      <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">{challenge.description}</p>
+      <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+        {challenge.title}
+      </h1>
+      <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
+        {challenge.description}
+      </p>
       <p className="mt-3 text-sm font-semibold text-slate-600 capitalize dark:text-slate-300">
-        {challenge.difficulty} · {challenge.material} · density {Number(challenge.densityGCm3)} g/cm³
+        {challenge.difficulty} · {challenge.material} · density{" "}
+        {Number(challenge.densityGCm3)} g/cm³
       </p>
 
-      <ChallengeDrawing title={challenge.title} slug={challenge.slug} material={challenge.material} />
+      <ChallengeDrawing
+        title={challenge.title}
+        slug={challenge.slug}
+        material={challenge.material}
+      />
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px]">
         <ChallengeAttempt
@@ -48,11 +66,23 @@ async function ChallengeContent({ params }: { params: Promise<{ slug: string }> 
   );
 }
 
-export default function ChallengePage({ params }: { params: Promise<{ slug: string }> }) {
+export default function ChallengePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   return (
     <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Headers />
-      <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12"><div className="h-full rounded-3xl bg-white dark:bg-slate-900" /></div>}>
+      <Suspense fallback={null}>
+        <Headers />
+      </Suspense>
+      <Suspense
+        fallback={
+          <div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12">
+            <div className="h-full rounded-3xl bg-white dark:bg-slate-900" />
+          </div>
+        }
+      >
         <ChallengeContent params={params} />
       </Suspense>
     </main>
