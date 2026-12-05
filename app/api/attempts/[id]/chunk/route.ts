@@ -43,7 +43,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (size === null) return fail("Chunk not found in storage yet.", 404);
   await db
     .insert(attemptChunksTable)
-    .values({ attemptId: id, chunkIndex: body.data.index, size })
+    .values({
+      attemptId: id,
+      chunkIndex: body.data.index,
+      size,
+      contentType: body.data.contentType ?? "video/webm",
+    })
     .onConflictDoUpdate({
       target: [attemptChunksTable.attemptId, attemptChunksTable.chunkIndex],
       set: { size, receivedAt: sql`now()` },

@@ -23,6 +23,25 @@ export const userInNeonAuth = neonAuth.table("user", {
   email: text("email").notNull(),
 });
 
+export type StaffRole = "operations" | "content";
+
+// Super-admins are bootstrapped from ADMIN_EMAILS; this table stores scoped staff.
+export const adminRolesTable = pgTable("admin_roles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => userInNeonAuth.id, { onDelete: "cascade" }),
+  role: text("role").$type<StaffRole>().notNull(),
+  grantedBy: uuid("granted_by").references(() => userInNeonAuth.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const productsTable = pgTable(
   "store_products",
   {
@@ -72,6 +91,7 @@ export const ordersTable = pgTable(
     totalKobo: integer("total_kobo").notNull(),
     modificationNotes: text("modification_notes"),
     status: text("status").notNull().default("awaiting_payment"),
+    fulfillmentStatus: text("fulfillment_status").notNull().default("unfulfilled"),
     paystackReference: text("paystack_reference").unique(),
     paymentChannel: text("payment_channel"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -187,6 +207,10 @@ export const attemptsTable = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     reviewStatus: text("review_status").notNull().default("none"),
+    reviewedBy: uuid("reviewed_by").references(() => userInNeonAuth.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -210,6 +234,7 @@ export const attemptChunksTable = pgTable(
       .references(() => attemptsTable.id, { onDelete: "cascade" }),
     chunkIndex: integer("chunk_index").notNull(),
     size: integer("size").notNull(),
+    contentType: text("content_type").notNull().default("video/webm"),
     receivedAt: timestamp("received_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

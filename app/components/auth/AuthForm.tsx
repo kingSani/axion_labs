@@ -70,6 +70,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const isSignup = mode === "signup";
 
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const [hasResolvedInitialSession, setHasResolvedInitialSession] = useState(false);
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [touched, setTouched] = useState<Record<Field, boolean>>({
@@ -86,12 +87,36 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
   const [shake, setShake] = useState(false);
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
+  const [signupVerificationPending, setSignupVerificationPending] = useState(false);
+  const [signupVerificationComplete, setSignupVerificationComplete] = useState(false);
+  const [showVerificationPanel, setShowVerificationPanel] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState("");
 
   useEffect(() => {
-    if (!sessionPending && session) {
+    if (!sessionPending) {
+      setHasResolvedInitialSession(true);
+    }
+
+    if (!sessionPending && session && !signupVerificationPending && !submitting) {
       router.replace("/");
     }
-  }, [session, sessionPending, router]);
+  }, [session, sessionPending, signupVerificationPending, submitting, router]);
+
+  useEffect(() => {
+    const errorCode = new URLSearchParams(window.location.search).get("error");
+    if (errorCode === "account_not_linked") {
+      setNeedsEmailVerification(true);
+      setShowVerificationPanel(true);
+      setServerError(
+        "Google could not be matched to this Axion account. Verify the email on your existing Axion account, then try Google again.",
+      );
+    }
+  }, []);
 
   function updateField(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -121,6 +146,78 @@ export default function AuthForm({ mode }: AuthFormProps) {
     } catch (error) {
       setServerError(error instanceof Error ? error.message : "Google sign-in could not start.");
       setSubmitting(false);
+    }
+  }
+
+  async function requestVerificationCode(email: string) {
+    setVerificationBusy(true);
+    setVerificationMessage("");
+    try {
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      });
+      if (error) {
+        setVerificationMessage(error.message || "Could not send a verification code.");
+        return;
+      }
+      setVerificationEmail(email);
+      setVerificationSent(true);
+      setVerificationMessage("Check your email for a verification code.");
+    } catch (error) {
+      setVerificationMessage(error instanceof Error ? error.message : "Could not send a verification code.");
+    } finally {
+      setVerificationBusy(false);
+    }
+  }
+
+  async function sendVerificationCode() {
+    const email = verificationEmail.trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setVerificationMessage("Enter a valid email address.");
+      return;
+    }
+
+    await requestVerificationCode(email);
+  }
+
+  async function verifyAccountEmail() {
+    const email = verificationEmail.trim().toLowerCase();
+    const otp = verificationCode.trim();
+    if (!otp) {
+      setVerificationMessage("Enter the verification code from your email.");
+      return;
+    }
+
+    setVerificationBusy(true);
+    setVerificationMessage("");
+    try {
+      const { error, data } = await authClient.emailOtp.verifyEmail({ email, otp });
+      if (error) {
+        setVerificationMessage(error.message || "That code could not be verified.");
+        return;
+      }
+      setNeedsEmailVerification(false);
+      setServerError("");
+
+      if (signupVerificationPending) {
+        setSignupVerificationPending(false);
+        setVerificationSent(false);
+        if (session || data?.token) {
+          router.replace("/");
+          router.refresh();
+        } else {
+          setSignupVerificationComplete(true);
+          setVerificationMessage("Your email is verified. Sign in to continue.");
+        }
+        return;
+      }
+
+      setVerificationMessage("Email verified. You can now continue with Google.");
+    } catch (error) {
+      setVerificationMessage(error instanceof Error ? error.message : "That code could not be verified.");
+    } finally {
+      setVerificationBusy(false);
     }
   }
 
@@ -193,6 +290,16 @@ export default function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
+      if (isSignup) {
+        const email = values.email.trim().toLowerCase();
+        setVerificationEmail(email);
+        setVerificationCode("");
+        setVerificationSent(false);
+        setSignupVerificationPending(true);
+        await requestVerificationCode(email);
+        return;
+      }
+
       router.replace("/");
       router.refresh();
     } catch (error) {
@@ -209,11 +316,66 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
   const passwordStrength = getPasswordStrength(values.password);
 
-  if (sessionPending || session) {
+  if (
+    (session && !signupVerificationPending && !submitting) ||
+    (sessionPending && !hasResolvedInitialSession)
+  ) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-orange-500" />
       </div>
+    );
+  }
+
+  if (signupVerificationPending) {
+    return (
+      <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
+        <Link href="/" className="mb-5 inline-flex min-h-10 items-center">
+          <Image src="/axion-light.svg" alt="Axion Labs" width={40} height={40} preload className="h-8 w-8" />
+        </Link>
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-orange-600">One last step</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Verify your email</h1>
+        <p className="mt-2 text-sm leading-5 text-zinc-600">
+          We sent a verification code to <strong>{verificationEmail}</strong>. Enter it below to finish creating your account.
+        </p>
+        {verificationMessage && <p role="status" className="mt-3 text-xs text-zinc-700">{verificationMessage}</p>}
+        {verificationSent && (
+          <input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            aria-label="Verification code"
+            placeholder="Enter verification code"
+            value={verificationCode}
+            onChange={(event) => setVerificationCode(event.target.value)}
+            className="mt-4 h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+          />
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {verificationSent && (
+            <button type="button" onClick={verifyAccountEmail} disabled={verificationBusy} className="min-h-10 rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+              Verify email
+            </button>
+          )}
+          <button type="button" onClick={sendVerificationCode} disabled={verificationBusy} className="min-h-10 rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-800 disabled:opacity-60">
+            {verificationBusy ? "Please wait…" : verificationSent ? "Resend code" : "Send verification code"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (signupVerificationComplete) {
+    return (
+      <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
+        <Link href="/" className="mb-5 inline-flex min-h-10 items-center">
+          <Image src="/axion-light.svg" alt="Axion Labs" width={40} height={40} preload className="h-8 w-8" />
+        </Link>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Email verified</h1>
+        <p className="mt-2 text-sm leading-5 text-zinc-600">Your account is ready. Sign in with your email and password to continue.</p>
+        <Link href="/auth/signin" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600">
+          Go to sign in
+        </Link>
+      </section>
     );
   }
 
@@ -237,12 +399,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
       <div className="mb-5">
         <Link href="/" className="inline-flex min-h-10 items-center">
           <Image
-            src="/axion-logo.svg"
+            src="/axion-light.svg"
             alt="Axion Labs"
-            width={142}
+            width={40}
             height={40}
-            priority
-            className="h-8 w-auto"
+            preload
+            className="h-8 w-8"
           />
         </Link>
         <Link href="/" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"><ArrowLeft size={14} /> Back to home</Link>
@@ -430,6 +592,52 @@ export default function AuthForm({ mode }: AuthFormProps) {
           )}
         </button>
       </form>
+
+      {!isSignup && !needsEmailVerification && !verificationMessage && (
+        <button
+          type="button"
+          onClick={() => setShowVerificationPanel((open) => !open)}
+          className="mt-4 w-full text-center text-xs font-semibold text-orange-600 transition hover:text-orange-700"
+        >
+          {showVerificationPanel ? "Hide email verification" : "Verify your email address"}
+        </button>
+      )}
+
+      {(showVerificationPanel || needsEmailVerification || verificationMessage) && (
+        <section className="mt-4 rounded-xl border border-orange-200 bg-orange-50/70 p-4" aria-label="Verify email address">
+          <h2 className="text-sm font-semibold text-zinc-900">Verify your Axion account email</h2>
+          <p className="mt-1 text-xs leading-5 text-zinc-600">Neon needs the existing account email verified before Google can be matched to it.</p>
+          <label htmlFor="verification-email" className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700">Email address</label>
+          <input
+            id="verification-email"
+            type="email"
+            autoComplete="email"
+            value={verificationEmail}
+            onChange={(event) => setVerificationEmail(event.target.value)}
+            className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+          />
+          {verificationSent && (
+            <>
+              <label htmlFor="verification-code" className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700">Verification code</label>
+              <input
+                id="verification-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={verificationCode}
+                onChange={(event) => setVerificationCode(event.target.value)}
+                className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+              />
+            </>
+          )}
+          {verificationMessage && <p role="status" className="mt-2 text-xs text-zinc-700">{verificationMessage}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={sendVerificationCode} disabled={verificationBusy} className="min-h-9 rounded-full bg-zinc-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
+              {verificationBusy ? "Please wait…" : verificationSent ? "Resend code" : "Send verification code"}
+            </button>
+            {verificationSent && <button type="button" onClick={verifyAccountEmail} disabled={verificationBusy} className="min-h-9 rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 disabled:opacity-60">Verify email</button>}
+          </div>
+        </section>
+      )}
 
       <p className="mt-5 text-center text-xs text-zinc-500">
         {isSignup ? "Already have an account?" : "New to Axion Labs?"}{" "}

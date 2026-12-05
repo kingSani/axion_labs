@@ -80,12 +80,20 @@ export default function Headers() {
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
         <Link href="/" aria-label="Axion Labs home" className="shrink-0">
           <Image
-            src="/axion-logo.svg"
+            src="/axion-light.svg"
             alt="Axion Labs"
             width={48}
             height={48}
-            priority
-            className="h-10 w-10 object-contain sm:h-11 sm:w-11"
+            preload
+            className="h-10 w-10 object-contain sm:h-11 sm:w-11 dark:hidden"
+          />
+          <Image
+            src="/axion-logo.svg"
+            alt=""
+            aria-hidden="true"
+            width={48}
+            height={48}
+            className="hidden h-10 w-10 object-contain sm:h-11 sm:w-11 dark:block"
           />
         </Link>
 

@@ -49,6 +49,78 @@ export async function presignChunkDownload(key: string) {
   });
 }
 
+/** Resolves the stored file extension, including recordings created before MIME types were tracked. */
+export async function attemptVideoContentType(
+  attemptId: string,
+  chunk: { chunkIndex: number; contentType: string },
+): Promise<string | null> {
+  const preferred = chunk.contentType.includes("mp4")
+    ? ["video/mp4", "video/webm"]
+    : ["video/webm", "video/mp4"];
+  for (const contentType of preferred) {
+    try {
+      await r2().send(new HeadObjectCommand({
+        Bucket: bucket(),
+        Key: chunkKey(attemptId, chunk.chunkIndex, contentType),
+      }));
+      return contentType;
+    } catch {
+      // Try the other browser recording format for legacy rows.
+    }
+  }
+  return null;
+}
+
+/** Streams a recording by concatenating its ordered MediaRecorder chunks. */
+export function streamAttemptVideo(
+  attemptId: string,
+  chunks: { chunkIndex: number; contentType: string }[],
+): ReadableStream<Uint8Array> {
+  let position = 0;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        while (true) {
+          if (!reader) {
+            if (position >= chunks.length) {
+              controller.close();
+              return;
+            }
+            const chunk = chunks[position];
+            const contentType = await attemptVideoContentType(attemptId, chunk);
+            if (!contentType) throw new Error("Recording chunk is missing.");
+            const object = await r2().send(new GetObjectCommand({
+              Bucket: bucket(),
+              Key: chunkKey(attemptId, chunk.chunkIndex, contentType),
+            }));
+            if (!object.Body) throw new Error("Recording chunk is missing.");
+            reader = object.Body.transformToWebStream().getReader();
+          }
+
+          const result = await reader.read();
+          if (result.done) {
+            reader.releaseLock();
+            reader = null;
+            position += 1;
+            continue;
+          }
+          controller.enqueue(result.value);
+          return;
+        }
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      await reader?.cancel(reason);
+      reader?.releaseLock();
+      reader = null;
+    },
+  });
+}
+
 /** Confirms the object really landed in R2 and returns its size. */
 export async function headChunk(key: string): Promise<number | null> {
   try {
