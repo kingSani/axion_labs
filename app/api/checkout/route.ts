@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { db } from "@/db";
 import { ordersTable, productsTable } from "@/db/schema";
 import { estimatePrintPrice } from "@/lib/pricing";
 import { checkoutSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const userId = data?.session?.userId;
   const email = data?.user?.email;
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { getGuestToken } from "./guest";
 
 export type Participant =
@@ -8,7 +8,7 @@ export type Participant =
 
 /** Resolves the caller: signed-in user first, otherwise guest (cookie may not exist yet). */
 export async function resolveParticipant(): Promise<Participant> {
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const userId = data?.session?.userId;
   if (userId) {
     return { kind: "user", userId, name: data?.user?.name?.trim() || "Member", key: `u:${userId}` };

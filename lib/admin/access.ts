@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { adminRolesTable, type StaffRole } from "@/db/schema";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 
 export type AdminRole = "admin" | StaffRole;
 export type AdminScope = "operations" | "content" | "team" | "site";
@@ -34,7 +34,7 @@ export async function getStaffRole(userId: string, email: string): Promise<Admin
 }
 
 export async function getAdminActor(): Promise<AdminActor | null> {
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const userId = data?.session?.userId;
   const email = data?.user?.email?.trim().toLowerCase();
   if (!userId || !email) return null;

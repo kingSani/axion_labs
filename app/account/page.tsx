@@ -2,7 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { ordersTable, productsTable } from "@/db/schema";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import AccountDashboard from "@/app/components/account/AccountDashboard";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -10,7 +10,7 @@ import AccountSkeleton from "../components/account/AccountSkeleton";
 
 async function AccountContent() {
   await connection();
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const user = data?.user;
   const userId = data?.session?.userId;
 

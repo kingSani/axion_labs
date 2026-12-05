@@ -1,10 +1,10 @@
 import "server-only";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { canAccessAdmin, getStaffRole } from "@/lib/admin/access";
 
 /** Full admins and content sub-admins can moderate community submissions. */
 export async function getCaller() {
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const userId = data?.session?.userId ?? null;
   const email = data?.user?.email?.toLowerCase() ?? "";
   const name = data?.user?.name?.trim() || "Member";

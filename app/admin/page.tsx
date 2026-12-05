@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import AdminDashboard from "./AdminDashboard";
 import { getAdminActor } from "@/lib/admin/access";
 
 export const metadata = { title: "Admin | Axion Labs", robots: { index: false, follow: false } };
 
-export default async function AdminPage() {
+async function AdminContent() {
+  await connection();
   const actor = await getAdminActor();
   if (!actor) {
     return (
@@ -24,4 +27,20 @@ export default async function AdminPage() {
   }
 
   return <AdminDashboard actor={actor} />;
+}
+
+function AdminLoading() {
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-100 px-6 text-slate-900 dark:bg-slate-950 dark:text-white">
+      <p className="text-sm text-slate-500 dark:text-slate-400">Loading admin…</p>
+    </main>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <AdminContent />
+    </Suspense>
+  );
 }

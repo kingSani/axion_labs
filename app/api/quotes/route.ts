@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { db } from "@/db";
 import { productsTable, quoteRequestsTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { quoteSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const userId = data?.session?.userId;
 
   if (!userId) {
