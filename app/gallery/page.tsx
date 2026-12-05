@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import Headers from "@/app/components/Headers";
 import { listThemesWithPreview } from "@/lib/gallery/queries";
@@ -12,6 +13,9 @@ export const metadata = {
 };
 
 async function ThemeGrid() {
+  // Themes are created in the admin console, so read them at request time
+  // instead of baking the gallery into the deployment's static shell.
+  await connection();
   const themes = await listThemesWithPreview();
   if (themes.length === 0) {
     return (
