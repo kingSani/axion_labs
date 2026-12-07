@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { challengesTable } from "@/db/schema";
@@ -20,6 +21,8 @@ const difficultyStyle: Record<string, string> = {
 };
 
 async function ChallengeList() {
+  await connection();
+
   const [challenges, global] = await Promise.all([
     db
       .select()
