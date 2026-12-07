@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { attemptsTable } from "@/db/schema";
+import { attemptsTable, challengesTable } from "@/db/schema";
 import {
   buildGlobalLeaderboard,
   buildLeaderboard,
@@ -14,9 +14,13 @@ function toRecord(row: typeof attemptsTable.$inferSelect): AttemptRecord {
   return {
     id: row.id,
     challengeId: row.challengeId,
-    participantKey: row.userId ? `u:${row.userId}` : `g:${row.guestToken}`,
+    participantKey: row.userId
+      ? `u:${row.userId}`
+      : row.guestToken
+        ? `g:${row.guestToken}`
+        : `d:${row.id}`,
     displayName: row.displayName,
-    isGuest: !row.userId,
+    isGuest: !row.userId && Boolean(row.guestToken),
     status: row.status as AttemptRecord["status"],
     massValid: row.massValid,
     elapsedMs: row.elapsedMs,
@@ -28,15 +32,30 @@ function toRecord(row: typeof attemptsTable.$inferSelect): AttemptRecord {
 }
 
 async function verifiedRecords(challengeId?: string) {
+  if (challengeId) {
+    const rows = await db
+      .select()
+      .from(attemptsTable)
+      .where(
+        and(
+          eq(attemptsTable.status, "verified"),
+          eq(attemptsTable.challengeId, challengeId),
+        ),
+      );
+    return rows.map(toRecord);
+  }
+
   const rows = await db
-    .select()
+    .select({ attempt: attemptsTable })
     .from(attemptsTable)
+    .innerJoin(challengesTable, eq(attemptsTable.challengeId, challengesTable.id))
     .where(
-      challengeId
-        ? and(eq(attemptsTable.status, "verified"), eq(attemptsTable.challengeId, challengeId))
-        : eq(attemptsTable.status, "verified"),
+      and(
+        eq(attemptsTable.status, "verified"),
+        eq(challengesTable.isActive, true),
+      ),
     );
-  return rows.map(toRecord);
+  return rows.map((row) => toRecord(row.attempt));
 }
 
 export async function getChallengeLeaderboard(

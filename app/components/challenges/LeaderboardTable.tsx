@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/lib/challenges/leaderboard";
 
 export default function LeaderboardTable({
@@ -13,6 +13,10 @@ export default function LeaderboardTable({
   const [period, setPeriod] = useState<LeaderboardPeriod>("all");
   const [entries, setEntries] = useState(initialEntries);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (period === "all") setEntries(initialEntries);
+  }, [initialEntries, period]);
 
   async function choose(next: LeaderboardPeriod) {
     if (next === period) return;

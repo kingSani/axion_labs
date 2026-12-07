@@ -200,6 +200,21 @@ export default function ChallengeAttempt({
   async function begin() {
     setError(null);
     setPhase("starting");
+    attemptRef.current = null;
+    streamRef.current = null;
+    recorderRef.current = null;
+    queueRef.current = [];
+    nextIndexRef.current = 0;
+    pumpingRef.current = false;
+    readyRef.current = false;
+    stoppedRef.current = false;
+    submittedRef.current = false;
+    offsetRef.current = 0;
+    startedAtRef.current = 0;
+    hiddenCountRef.current = 0;
+    setUploadedChunks(0);
+    setUploadIssue(false);
+    setShareEnded(false);
     let stream: MediaStream | null = null;
 
     try {
@@ -211,7 +226,8 @@ export default function ChallengeAttempt({
       } catch {
         throw new Error("Screen sharing was blocked or cancelled. Allow it to start the challenge.");
       }
-      if (surfaceOf(stream) !== "monitor") {
+      const surface = surfaceOf(stream);
+      if (surface && surface !== "monitor") {
         throw new Error("Please share your entire screen (choose “Entire screen”), not a window or tab.");
       }
 
@@ -231,7 +247,8 @@ export default function ChallengeAttempt({
       recorder.ondataavailable = (event) => {
         if (event.data.size === 0) return;
         queueRef.current.push({ index: nextIndexRef.current++, blob: event.data });
-        if (!submittedRef.current && surfaceOf(stream as MediaStream) !== "monitor") {
+        const currentSurface = surfaceOf(stream as MediaStream);
+        if (!submittedRef.current && currentSurface && currentSurface !== "monitor") {
           postFlag("surface_changed");
         }
         void pump();
@@ -245,7 +262,7 @@ export default function ChallengeAttempt({
       recorder.start(CHUNK_MS);
 
       const confirmRes = await postJson(`/api/attempts/${start.attemptId}/confirm`, {
-        displaySurface: surfaceOf(stream),
+        ...(surface ? { displaySurface: surface } : {}),
       });
       const confirm = await confirmRes.json();
       if (!confirmRes.ok) throw new Error(confirm.error ?? "Could not start the timer.");
@@ -323,9 +340,11 @@ export default function ChallengeAttempt({
       }
     };
 
-    const [outcome] = await Promise.all([uploadModel(), drainChunks(55_000)]);
+    await drainChunks(55_000);
+    const outcome = await uploadModel();
     setResult(outcome);
     setPhase("done");
+    router.refresh();
   }
 
   function reset() {

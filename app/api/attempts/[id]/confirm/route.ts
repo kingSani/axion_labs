@@ -8,7 +8,7 @@ import { fail } from "@/lib/challenges/http";
 import { PENDING_TTL_MS } from "@/lib/challenges/constants";
 import { attemptPrefix } from "@/lib/storage-r2";
 
-const bodySchema = z.object({ displaySurface: z.string().max(20) });
+const bodySchema = z.object({ displaySurface: z.string().max(20).optional() });
 
 // The clock starts HERE, once the browser confirms the full screen is being recorded.
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -23,7 +23,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return fail("Invalid request.", 400);
-  if (body.data.displaySurface !== "monitor") {
+  if (body.data.displaySurface && body.data.displaySurface !== "monitor") {
     return fail("Please share your entire screen, not a window or tab.", 400);
   }
 

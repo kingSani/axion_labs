@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { attemptsTable, challengesTable } from "@/db/schema";
+import { attemptChunksTable, attemptsTable, challengesTable } from "@/db/schema";
 import { isUuid, loadOwnedAttempt } from "@/lib/challenges/attempts";
 import { fail } from "@/lib/challenges/http";
 import { MODEL_UPLOAD_GRACE_MS } from "@/lib/challenges/constants";
@@ -72,6 +72,23 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
   const target = Number(attempt.targetMassG);
   const check = checkMass(result.massG, target, Number(challenge.tolerancePct));
+
+  const [{ chunkCount }] = await db
+    .select({ chunkCount: sql<number>`count(*)::int` })
+    .from(attemptChunksTable)
+    .where(eq(attemptChunksTable.attemptId, id));
+
+  if (chunkCount === 0) {
+    return reject(
+      "No screen recording was received for this attempt.",
+      "missing_recording",
+      {
+        modelFileHash: hash,
+        submittedMassG: result.massG.toFixed(3),
+        massErrorPct: check.errorPct.toFixed(3),
+      },
+    );
+  }
 
   await db
     .update(attemptsTable)
