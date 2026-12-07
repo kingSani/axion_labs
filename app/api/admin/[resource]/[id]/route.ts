@@ -162,9 +162,24 @@ export async function DELETE(_request: Request, context: Params) {
     return updated ? NextResponse.json({ archived: true }) : response("Challenge not found.", 404);
   }
   if (resource === "themes") {
-    const [updated] = await db.update(galleryThemesTable).set({ submissionsOpen: false })
-      .where(eq(galleryThemesTable.id, id)).returning({ id: galleryThemesTable.id });
-    return updated ? NextResponse.json({ archived: true }) : response("Theme not found.", 404);
+    const [theme] = await db.select().from(galleryThemesTable)
+      .where(eq(galleryThemesTable.id, id)).limit(1);
+    if (!theme) return response("Theme not found.", 404);
+
+    const submissions = await db.select().from(gallerySubmissionsTable)
+      .where(eq(gallerySubmissionsTable.themeId, id));
+    await db.delete(galleryThemesTable).where(eq(galleryThemesTable.id, id));
+    const objects = [
+      ...(theme.thumbnailKey ? [theme.thumbnailKey] : []),
+      ...submissions.flatMap((submission) => [
+        ...submission.imageKeys,
+        ...(submission.modelKey ? [submission.modelKey] : []),
+      ]),
+    ];
+    await Promise.allSettled(objects.map(deleteObject));
+    revalidatePath("/gallery");
+    revalidatePath("/gallery/[slug]", "page");
+    return NextResponse.json({ deleted: true });
   }
   if (resource === "orders") {
     const [updated] = await db.update(ordersTable)

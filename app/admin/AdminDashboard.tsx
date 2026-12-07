@@ -237,14 +237,17 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   }
 
   async function remove(row: Row) {
-    if (!window.confirm(`Delete or archive this ${current.label.toLowerCase()} record?`)) return;
+    const confirmation = resource === "themes"
+      ? `Permanently delete “${String(row.title ?? "this theme")}" and all of its gallery submissions? Uploaded images and models will also be removed.`
+      : `Delete or archive this ${current.label.toLowerCase()} record?`;
+    if (!window.confirm(confirmation)) return;
     setError("");
     try {
       const response = await fetch(`/api/admin/${resource}/${rowId(row)}`, { method: "DELETE" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error ?? "Could not remove this record.");
       if (inspecting && rowId(inspecting) === rowId(row)) setInspecting(null);
-      setNotice(`${current.label} updated.`);
+      setNotice(resource === "themes" ? "Theme and its submissions deleted." : `${current.label} updated.`);
       setReloadCount((value) => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove this record.");
@@ -598,7 +601,7 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                             {fields[resource] && <button onClick={() => startEdit(row)} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Edit</button>}
                             {canDelete && (
                               <button onClick={() => void remove(row)} className="rounded-full border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:border-rose-900">
-                                {resource === "products" || resource === "challenges" || resource === "themes" ? "Archive" : resource === "orders" ? "Cancel" : "Delete"}
+                                {resource === "products" || resource === "challenges" ? "Archive" : resource === "orders" ? "Cancel" : "Delete"}
                               </button>
                             )}
                           </div>
