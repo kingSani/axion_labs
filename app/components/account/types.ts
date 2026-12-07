@@ -16,4 +16,43 @@ export type AccountOrder = {
   createdAt: string;
 };
 
-export type AccountTab = "overview" | "orders" | "transactions" | "settings";
+export type AccountAttempt = {
+  id: string;
+  challengeTitle: string;
+  challengeSlug: string;
+  status: string;
+  reviewStatus: string;
+  elapsedMs: number | null;
+  submittedMassG: string | null;
+  targetMassG: string;
+  massErrorPct: string | null;
+  createdAt: string;
+};
+
+export type AccountSubmission = {
+  id: string;
+  title: string;
+  themeTitle: string;
+  themeSlug: string;
+  coverUrl: string;
+  status: string;
+  featured: boolean;
+  hasModel: boolean;
+  createdAt: string;
+  publishedAt: string | null;
+};
+
+export type AccountCommunityStats = {
+  globalRank: number | null;
+  points: number;
+  challengesCompleted: number;
+  publishedSubmissions: number;
+};
+
+export type AccountTab =
+  | "overview"
+  | "challenges"
+  | "gallery"
+  | "orders"
+  | "transactions"
+  | "settings";

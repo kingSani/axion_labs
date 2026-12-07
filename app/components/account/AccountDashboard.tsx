@@ -8,19 +8,32 @@ import {
   ArrowLeft,
   Box,
   CreditCard,
+  Images,
   LayoutDashboard,
   LogOut,
   Settings,
+  Trophy,
 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
-import type { AccountOrder, AccountTab, AccountUser } from "./types";
+import type {
+  AccountAttempt,
+  AccountCommunityStats,
+  AccountOrder,
+  AccountSubmission,
+  AccountTab,
+  AccountUser,
+} from "./types";
 import OverviewTab from "./overview/OverviewTab";
+import ChallengesTab from "./challenges/ChallengesTab";
+import GalleryTab from "./gallery/GalleryTab";
 import OrdersTab from "./orders/OrdersTab";
 import TransactionsTab from "./transactions/TransactionsTab";
 import SettingsTab from "./settings/SettingsTab";
 
 const nav: { id: AccountTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "challenges", label: "Challenges", icon: Trophy },
+  { id: "gallery", label: "Gallery", icon: Images },
   { id: "orders", label: "Orders", icon: Box },
   { id: "transactions", label: "Transactions", icon: CreditCard },
   { id: "settings", label: "Settings", icon: Settings },
@@ -29,9 +42,15 @@ const nav: { id: AccountTab; label: string; icon: typeof LayoutDashboard }[] = [
 export default function AccountDashboard({
   user,
   orders,
+  attempts,
+  submissions,
+  communityStats,
 }: {
   user: AccountUser;
   orders: AccountOrder[];
+  attempts: AccountAttempt[];
+  submissions: AccountSubmission[];
+  communityStats: AccountCommunityStats;
 }) {
   const [tab, setTab] = useState<AccountTab>("overview");
   const [signingOut, setSigningOut] = useState(false);
@@ -132,12 +151,24 @@ export default function AccountDashboard({
                 : nav.find((item) => item.id === tab)?.label}
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Manage your Axion orders, payments and account preferences.
+              Track your challenges, gallery submissions, orders, and account
+              preferences.
             </p>
           </div>
           {tab === "overview" && (
-            <OverviewTab user={user} orders={orders} onNavigate={setTab} />
+            <OverviewTab
+              user={user}
+              orders={orders}
+              attempts={attempts}
+              submissions={submissions}
+              communityStats={communityStats}
+              onNavigate={setTab}
+            />
           )}
+          {tab === "challenges" && (
+            <ChallengesTab attempts={attempts} stats={communityStats} />
+          )}
+          {tab === "gallery" && <GalleryTab submissions={submissions} />}
           {tab === "orders" && <OrdersTab orders={orders} />}
           {tab === "transactions" && <TransactionsTab orders={orders} />}
           {tab === "settings" && <SettingsTab user={user} />}
