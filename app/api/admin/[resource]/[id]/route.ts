@@ -1,10 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
   adminRolesTable,
   attemptsTable,
+  attemptChunksTable,
   challengesTable,
   gallerySubmissionsTable,
   galleryThemesTable,
@@ -23,7 +24,7 @@ import {
   themeSchema,
 } from "@/lib/admin/validation";
 import { isUuid } from "@/lib/gallery/keys";
-import { deleteObject } from "@/lib/storage-r2";
+import { chunkKey, deleteObject } from "@/lib/storage-r2";
 
 type Params = { params: Promise<{ resource: string; id: string }> };
 const scopes: Record<string, "operations" | "content" | "team"> = {
@@ -153,13 +154,25 @@ export async function DELETE(_request: Request, context: Params) {
     return updated ? NextResponse.json({ archived: true }) : response("Product not found.", 404);
   }
   if (resource === "challenges") {
-    const [updated] = await db.update(challengesTable).set({ isActive: false })
-      .where(eq(challengesTable.id, id)).returning({ id: challengesTable.id });
-    if (updated) {
-      revalidatePath("/challenges");
-      revalidatePath("/challenges/[slug]", "page");
-    }
-    return updated ? NextResponse.json({ archived: true }) : response("Challenge not found.", 404);
+    const [challenge] = await db.select().from(challengesTable)
+      .where(eq(challengesTable.id, id)).limit(1);
+    if (!challenge) return response("Challenge not found.", 404);
+
+    const attempts = await db.select({ id: attemptsTable.id })
+      .from(attemptsTable).where(eq(attemptsTable.challengeId, id));
+    const allChunks = attempts.length
+      ? await db.select().from(attemptChunksTable)
+          .where(inArray(attemptChunksTable.attemptId, attempts.map((attempt) => attempt.id)))
+      : [];
+
+    await db.delete(challengesTable).where(eq(challengesTable.id, id));
+    await Promise.allSettled([
+      ...(challenge.drawingSvgKey ? [deleteObject(challenge.drawingSvgKey)] : []),
+      ...allChunks.map((chunk) => deleteObject(chunkKey(chunk.attemptId, chunk.chunkIndex, chunk.contentType))),
+    ]);
+    revalidatePath("/challenges");
+    revalidatePath("/challenges/[slug]", "page");
+    return NextResponse.json({ deleted: true });
   }
   if (resource === "themes") {
     const [theme] = await db.select().from(galleryThemesTable)
