@@ -137,7 +137,8 @@ export default function ChallengesPage() {
         <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
           Model a part to a target mass as fast as you can. Your screen is
           recorded and timed by our server, and the fastest verified times top
-          the leaderboard. No account needed to play.
+          the leaderboard. Sign in to compete and record your times on the
+          leaderboard.
         </p>
         <Suspense fallback={<ListLoading />}>
           <ChallengeList />

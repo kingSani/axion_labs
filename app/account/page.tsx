@@ -14,7 +14,7 @@ async function AccountContent() {
   const user = data?.user;
   const userId = data?.session?.userId;
 
-  if (!user || !userId) redirect("/auth/signin");
+  if (!user || !userId) redirect("/auth/signin?next=/account");
 
   const rows = await db
     .select({

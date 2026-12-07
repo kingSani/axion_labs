@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import AuthForm from "@/app/components/auth/AuthForm";
 import AuthModelPanel from "@/app/components/auth/AuthModelPanel";
 
@@ -29,7 +30,9 @@ export default function SigninPage() {
 
       {/* Form */}
       <div className="relative z-20 flex min-h-svh w-full items-center justify-center px-4 py-5 lg:w-[49%] lg:px-8">
-        <AuthForm mode="signin" />
+        <Suspense fallback={null}>
+          <AuthForm mode="signin" />
+        </Suspense>
       </div>
 
       {/* 3D object */}

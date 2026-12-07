@@ -62,7 +62,6 @@ export default function ChallengeAttempt({
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState("");
   const [sessionCode, setSessionCode] = useState("");
   const [target, setTarget] = useState(targetMassG);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -90,7 +89,7 @@ export default function ChallengeAttempt({
   const hiddenCountRef = useRef(0);
   const claimedRef = useRef(false);
 
-  // After signing in, move any guest attempts from this browser onto the account.
+  // Move any legacy guest attempts from this browser onto the signed-in account.
   useEffect(() => {
     if (!session || claimedRef.current) return;
     claimedRef.current = true;
@@ -135,7 +134,7 @@ export default function ChallengeAttempt({
         const item = queueRef.current[0];
         if (!(await uploadChunk(item.index, item.blob))) {
           setUploadIssue(true);
-          return; // kept in the queue; retried on the next chunk or at submit
+          return;
         }
         queueRef.current.shift();
         setUploadIssue(false);
@@ -204,7 +203,6 @@ export default function ChallengeAttempt({
     let stream: MediaStream | null = null;
 
     try {
-      // 1. Ask for the screen first, so a denied prompt never costs an attempt.
       try {
         stream = await navigator.mediaDevices.getDisplayMedia({
           video: { frameRate: 10 },
@@ -217,15 +215,13 @@ export default function ChallengeAttempt({
         throw new Error("Please share your entire screen (choose “Entire screen”), not a window or tab.");
       }
 
-      // 2. Create the attempt (pending). The clock has NOT started yet.
-      const startRes = await postJson(`/api/challenges/${slug}/start`, displayName.trim() ? { displayName: displayName.trim() } : {});
+      const startRes = await postJson(`/api/challenges/${slug}/start`, {});
       const start = await startRes.json();
       if (!startRes.ok) throw new Error(start.error ?? "Could not start the challenge.");
       attemptRef.current = start.attemptId;
       setSessionCode(start.sessionCode);
       setTarget(start.targetMassG);
 
-      // 3. Start recording, chunked so uploads stream while the user works.
       const mimeType = MIME_CANDIDATES.find((t) => MediaRecorder.isTypeSupported(t));
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
@@ -248,7 +244,6 @@ export default function ChallengeAttempt({
       streamRef.current = stream;
       recorder.start(CHUNK_MS);
 
-      // 4. Tell the server recording is live. The server starts the clock now.
       const confirmRes = await postJson(`/api/attempts/${start.attemptId}/confirm`, {
         displaySurface: surfaceOf(stream),
       });
@@ -284,10 +279,9 @@ export default function ChallengeAttempt({
     }
     setError(null);
     setFile(next);
-    setFileHash(await sha256Hex(next)); // hashed now so Submit is instant
+    setFileHash(await sha256Hex(next));
   }
 
-  // ---- submit: stops the clock, then uploads the STL committed by hash --------
   async function submit() {
     const id = attemptRef.current;
     if (!id || !file || !fileHash) return;
@@ -384,32 +378,37 @@ export default function ChallengeAttempt({
           </li>
         </ul>
 
-        {!session && !sessionPending && (
-          <div className="mt-5">
-            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400" htmlFor="guest-name">
-              Playing as a guest. Pick a display name (optional)
-            </label>
-            <input
-              id="guest-name"
-              value={displayName}
-              maxLength={24}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="e.g. CadNinja"
-              className="mt-1.5 w-full max-w-xs rounded-xl border border-slate-200 bg-transparent px-4 py-2.5 text-sm outline-none focus:border-orange-500 dark:border-slate-700"
-            />
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              <Link href="/auth/signup" className="font-semibold text-orange-500">Sign up</Link> or{" "}
-              <Link href="/auth/signin" className="font-semibold text-orange-500">sign in</Link> and your guest
-              results will move to your account.
+        {!session && !sessionPending ? (
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+            <p className="text-sm font-semibold">Sign in required</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Only signed-in members can compete in modelling challenges and rank on the leaderboard.
             </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link href={`/auth/signin?next=${encodeURIComponent(`/challenges/${slug}`)}`} className={primary}>
+                Sign in to start
+              </Link>
+              <Link
+                href={`/auth/signup?next=${encodeURIComponent(`/challenges/${slug}`)}`}
+                className="rounded-full border border-slate-200 px-5 py-3 text-sm font-semibold transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700"
+              >
+                Create account
+              </Link>
+            </div>
           </div>
+        ) : (
+          <>
+            {error && <p role="alert" className="mt-4 rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+            <button
+              type="button"
+              onClick={begin}
+              disabled={phase === "starting" || sessionPending}
+              className={`${primary} mt-6`}
+            >
+              {sessionPending ? "Checking account…" : phase === "starting" ? "Starting…" : "Start challenge"}
+            </button>
+          </>
         )}
-
-        {error && <p role="alert" className="mt-4 rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
-
-        <button type="button" onClick={begin} disabled={phase === "starting"} className={`${primary} mt-6`}>
-          {phase === "starting" ? "Starting…" : "Start challenge"}
-        </button>
       </section>
     );
   }
@@ -497,11 +496,6 @@ export default function ChallengeAttempt({
       {!verified && !result?.error && <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">The mass was outside the allowed range, so this run is not ranked.</p>}
       {verified && shareEnded && (
         <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">Screen sharing stopped during this run, so it appears on the board only after review.</p>
-      )}
-      {!session && verified && (
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-          You are on the board as a guest. <Link href="/auth/signup" className="font-semibold text-orange-500">Create an account</Link> to keep your results.
-        </p>
       )}
       <button type="button" onClick={reset} className={`${primary} mt-6`}>Try again</button>
     </section>

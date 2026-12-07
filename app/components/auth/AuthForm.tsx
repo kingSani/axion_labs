@@ -6,6 +6,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
+import { getRedirectTarget } from "@/lib/auth/redirect";
+import { useSearchParams } from "next/navigation";
 
 type AuthMode = "signin" | "signup";
 type Field = "name" | "email" | "password";
@@ -68,9 +70,15 @@ function getPasswordStrength(password: string) {
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const isSignup = mode === "signup";
-
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get("next");
+  const redirectTo = getRedirectTarget(nextParam);
+  const authQuery = nextParam
+    ? `?next=${encodeURIComponent(nextParam)}`
+    : "";
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const [hasResolvedInitialSession, setHasResolvedInitialSession] = useState(false);
+  const [hasResolvedInitialSession, setHasResolvedInitialSession] =
+    useState(false);
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [touched, setTouched] = useState<Record<Field, boolean>>({
@@ -88,8 +96,10 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [serverError, setServerError] = useState("");
   const [shake, setShake] = useState(false);
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
-  const [signupVerificationPending, setSignupVerificationPending] = useState(false);
-  const [signupVerificationComplete, setSignupVerificationComplete] = useState(false);
+  const [signupVerificationPending, setSignupVerificationPending] =
+    useState(false);
+  const [signupVerificationComplete, setSignupVerificationComplete] =
+    useState(false);
   const [showVerificationPanel, setShowVerificationPanel] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
@@ -102,10 +112,22 @@ export default function AuthForm({ mode }: AuthFormProps) {
       setHasResolvedInitialSession(true);
     }
 
-    if (!sessionPending && session && !signupVerificationPending && !submitting) {
-      router.replace("/");
+    if (
+      !sessionPending &&
+      session &&
+      !signupVerificationPending &&
+      !submitting
+    ) {
+      router.replace(redirectTo);
     }
-  }, [session, sessionPending, signupVerificationPending, submitting, router]);
+  }, [
+    session,
+    sessionPending,
+    signupVerificationPending,
+    submitting,
+    redirectTo,
+    router,
+  ]);
 
   useEffect(() => {
     const errorCode = new URLSearchParams(window.location.search).get("error");
@@ -137,14 +159,20 @@ export default function AuthForm({ mode }: AuthFormProps) {
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: window.location.origin,
+        callbackURL: redirectTo,
       });
       if (result.error) {
-        setServerError(result.error.message || "Google sign-in could not start.");
+        setServerError(
+          result.error.message || "Google sign-in could not start.",
+        );
         setSubmitting(false);
       }
     } catch (error) {
-      setServerError(error instanceof Error ? error.message : "Google sign-in could not start.");
+      setServerError(
+        error instanceof Error
+          ? error.message
+          : "Google sign-in could not start.",
+      );
       setSubmitting(false);
     }
   }
@@ -158,14 +186,20 @@ export default function AuthForm({ mode }: AuthFormProps) {
         type: "email-verification",
       });
       if (error) {
-        setVerificationMessage(error.message || "Could not send a verification code.");
+        setVerificationMessage(
+          error.message || "Could not send a verification code.",
+        );
         return;
       }
       setVerificationEmail(email);
       setVerificationSent(true);
       setVerificationMessage("Check your email for a verification code.");
     } catch (error) {
-      setVerificationMessage(error instanceof Error ? error.message : "Could not send a verification code.");
+      setVerificationMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not send a verification code.",
+      );
     } finally {
       setVerificationBusy(false);
     }
@@ -192,9 +226,14 @@ export default function AuthForm({ mode }: AuthFormProps) {
     setVerificationBusy(true);
     setVerificationMessage("");
     try {
-      const { error, data } = await authClient.emailOtp.verifyEmail({ email, otp });
+      const { error, data } = await authClient.emailOtp.verifyEmail({
+        email,
+        otp,
+      });
       if (error) {
-        setVerificationMessage(error.message || "That code could not be verified.");
+        setVerificationMessage(
+          error.message || "That code could not be verified.",
+        );
         return;
       }
       setNeedsEmailVerification(false);
@@ -204,18 +243,26 @@ export default function AuthForm({ mode }: AuthFormProps) {
         setSignupVerificationPending(false);
         setVerificationSent(false);
         if (session || data?.token) {
-          router.replace("/");
+          router.replace(redirectTo);
           router.refresh();
         } else {
           setSignupVerificationComplete(true);
-          setVerificationMessage("Your email is verified. Sign in to continue.");
+          setVerificationMessage(
+            "Your email is verified. Sign in to continue.",
+          );
         }
         return;
       }
 
-      setVerificationMessage("Email verified. You can now continue with Google.");
+      setVerificationMessage(
+        "Email verified. You can now continue with Google.",
+      );
     } catch (error) {
-      setVerificationMessage(error instanceof Error ? error.message : "That code could not be verified.");
+      setVerificationMessage(
+        error instanceof Error
+          ? error.message
+          : "That code could not be verified.",
+      );
     } finally {
       setVerificationBusy(false);
     }
@@ -300,7 +347,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.replace("/");
+      router.replace(redirectTo);
       router.refresh();
     } catch (error) {
       setServerError(
@@ -331,14 +378,30 @@ export default function AuthForm({ mode }: AuthFormProps) {
     return (
       <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
         <Link href="/" className="mb-5 inline-flex min-h-10 items-center">
-          <Image src="/axion-light.svg" alt="Axion Labs" width={40} height={40} preload className="h-8 w-8" />
+          <Image
+            src="/axion-light.svg"
+            alt="Axion Labs"
+            width={40}
+            height={40}
+            preload
+            className="h-8 w-8"
+          />
         </Link>
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-orange-600">One last step</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Verify your email</h1>
-        <p className="mt-2 text-sm leading-5 text-zinc-600">
-          We sent a verification code to <strong>{verificationEmail}</strong>. Enter it below to finish creating your account.
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+          One last step
         </p>
-        {verificationMessage && <p role="status" className="mt-3 text-xs text-zinc-700">{verificationMessage}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+          Verify your email
+        </h1>
+        <p className="mt-2 text-sm leading-5 text-zinc-600">
+          We sent a verification code to <strong>{verificationEmail}</strong>.
+          Enter it below to finish creating your account.
+        </p>
+        {verificationMessage && (
+          <p role="status" className="mt-3 text-xs text-zinc-700">
+            {verificationMessage}
+          </p>
+        )}
         {verificationSent && (
           <input
             inputMode="numeric"
@@ -352,12 +415,26 @@ export default function AuthForm({ mode }: AuthFormProps) {
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           {verificationSent && (
-            <button type="button" onClick={verifyAccountEmail} disabled={verificationBusy} className="min-h-10 rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            <button
+              type="button"
+              onClick={verifyAccountEmail}
+              disabled={verificationBusy}
+              className="min-h-10 rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
               Verify email
             </button>
           )}
-          <button type="button" onClick={sendVerificationCode} disabled={verificationBusy} className="min-h-10 rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-800 disabled:opacity-60">
-            {verificationBusy ? "Please wait…" : verificationSent ? "Resend code" : "Send verification code"}
+          <button
+            type="button"
+            onClick={sendVerificationCode}
+            disabled={verificationBusy}
+            className="min-h-10 rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-800 disabled:opacity-60"
+          >
+            {verificationBusy
+              ? "Please wait…"
+              : verificationSent
+                ? "Resend code"
+                : "Send verification code"}
           </button>
         </div>
       </section>
@@ -368,11 +445,26 @@ export default function AuthForm({ mode }: AuthFormProps) {
     return (
       <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
         <Link href="/" className="mb-5 inline-flex min-h-10 items-center">
-          <Image src="/axion-light.svg" alt="Axion Labs" width={40} height={40} preload className="h-8 w-8" />
+          <Image
+            src="/axion-light.svg"
+            alt="Axion Labs"
+            width={40}
+            height={40}
+            preload
+            className="h-8 w-8"
+          />
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">Email verified</h1>
-        <p className="mt-2 text-sm leading-5 text-zinc-600">Your account is ready. Sign in with your email and password to continue.</p>
-        <Link href="/auth/signin" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600">
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+          Email verified
+        </h1>
+        <p className="mt-2 text-sm leading-5 text-zinc-600">
+          Your account is ready. Sign in with your email and password to
+          continue.
+        </p>
+        <Link
+          href="/auth/signin"
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+        >
           Go to sign in
         </Link>
       </section>
@@ -407,7 +499,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
             className="h-8 w-8"
           />
         </Link>
-        <Link href="/" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"><ArrowLeft size={14} /> Back to home</Link>
+        <Link
+          href="/"
+          className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"
+        >
+          <ArrowLeft size={14} /> Back to home
+        </Link>
       </div>
 
       <div className="mb-5">
@@ -437,10 +534,19 @@ export default function AuthForm({ mode }: AuthFormProps) {
           disabled={submitting}
           className="mb-4 flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-zinc-200 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <span aria-hidden="true" className="font-bold text-base text-blue-600">G</span>
+          <span
+            aria-hidden="true"
+            className="font-bold text-base text-blue-600"
+          >
+            G
+          </span>
           Continue with Google
         </button>
-        <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-zinc-400"><span className="h-px flex-1 bg-zinc-200" />or with email<span className="h-px flex-1 bg-zinc-200" /></div>
+        <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-zinc-400">
+          <span className="h-px flex-1 bg-zinc-200" />
+          or with email
+          <span className="h-px flex-1 bg-zinc-200" />
+        </div>
         {isSignup && (
           <div className="mb-3.5">
             <label
@@ -599,15 +705,32 @@ export default function AuthForm({ mode }: AuthFormProps) {
           onClick={() => setShowVerificationPanel((open) => !open)}
           className="mt-4 w-full text-center text-xs font-semibold text-orange-600 transition hover:text-orange-700"
         >
-          {showVerificationPanel ? "Hide email verification" : "Verify your email address"}
+          {showVerificationPanel
+            ? "Hide email verification"
+            : "Verify your email address"}
         </button>
       )}
 
-      {(showVerificationPanel || needsEmailVerification || verificationMessage) && (
-        <section className="mt-4 rounded-xl border border-orange-200 bg-orange-50/70 p-4" aria-label="Verify email address">
-          <h2 className="text-sm font-semibold text-zinc-900">Verify your Axion account email</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-600">Neon needs the existing account email verified before Google can be matched to it.</p>
-          <label htmlFor="verification-email" className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700">Email address</label>
+      {(showVerificationPanel ||
+        needsEmailVerification ||
+        verificationMessage) && (
+        <section
+          className="mt-4 rounded-xl border border-orange-200 bg-orange-50/70 p-4"
+          aria-label="Verify email address"
+        >
+          <h2 className="text-sm font-semibold text-zinc-900">
+            Verify your Axion account email
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-zinc-600">
+            Neon needs the existing account email verified before Google can be
+            matched to it.
+          </p>
+          <label
+            htmlFor="verification-email"
+            className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700"
+          >
+            Email address
+          </label>
           <input
             id="verification-email"
             type="email"
@@ -618,7 +741,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
           />
           {verificationSent && (
             <>
-              <label htmlFor="verification-code" className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700">Verification code</label>
+              <label
+                htmlFor="verification-code"
+                className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700"
+              >
+                Verification code
+              </label>
               <input
                 id="verification-code"
                 inputMode="numeric"
@@ -629,12 +757,34 @@ export default function AuthForm({ mode }: AuthFormProps) {
               />
             </>
           )}
-          {verificationMessage && <p role="status" className="mt-2 text-xs text-zinc-700">{verificationMessage}</p>}
+          {verificationMessage && (
+            <p role="status" className="mt-2 text-xs text-zinc-700">
+              {verificationMessage}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={sendVerificationCode} disabled={verificationBusy} className="min-h-9 rounded-full bg-zinc-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
-              {verificationBusy ? "Please wait…" : verificationSent ? "Resend code" : "Send verification code"}
+            <button
+              type="button"
+              onClick={sendVerificationCode}
+              disabled={verificationBusy}
+              className="min-h-9 rounded-full bg-zinc-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+            >
+              {verificationBusy
+                ? "Please wait…"
+                : verificationSent
+                  ? "Resend code"
+                  : "Send verification code"}
             </button>
-            {verificationSent && <button type="button" onClick={verifyAccountEmail} disabled={verificationBusy} className="min-h-9 rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 disabled:opacity-60">Verify email</button>}
+            {verificationSent && (
+              <button
+                type="button"
+                onClick={verifyAccountEmail}
+                disabled={verificationBusy}
+                className="min-h-9 rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 disabled:opacity-60"
+              >
+                Verify email
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -642,7 +792,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
       <p className="mt-5 text-center text-xs text-zinc-500">
         {isSignup ? "Already have an account?" : "New to Axion Labs?"}{" "}
         <Link
-          href={isSignup ? "/auth/signin" : "/auth/signup"}
+          href={`${isSignup ? "/auth/signin" : "/auth/signup"}${authQuery}`}
           className="inline-block py-1 font-semibold text-zinc-950 transition hover:text-orange-600"
         >
           {isSignup ? "Sign in" : "Create an account"}

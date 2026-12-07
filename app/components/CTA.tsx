@@ -2,7 +2,7 @@ import { SectionLabel } from "./LandingComponents";
 
 export default function CTA() {
   return (
-    <section id="about" className="px-6 pb-24">
+    <section className="px-6 pb-24">
       <div className="relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-slate-900 px-8 py-16 text-white sm:px-14 sm:py-20 dark:bg-slate-800">
         <div className="pointer-events-none absolute -right-20 -top-32 h-96 w-96 rounded-full bg-orange-500/20 blur-[100px]" />
 

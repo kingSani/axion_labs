@@ -124,7 +124,7 @@ export default function ModelSidebar({
 
   async function requireSignIn() {
     if (session?.user?.id) return true;
-    window.location.href = `/auth/signin?callbackURL=${encodeURIComponent("/store")}`;
+    window.location.href = `/auth/signin?next=${encodeURIComponent("/store")}`;
     return false;
   }
 
