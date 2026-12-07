@@ -44,7 +44,7 @@ const TEAM: TeamMember[] = [
   {
     id: "product-manager",
     name: "Dora Dadah",
-    image: "/team/dora.jpeg",
+    image: "/team/dora.jpg",
     role: "Product Manager",
     accent: "from-emerald-500 to-teal-600",
     shortBio:
