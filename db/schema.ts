@@ -92,7 +92,9 @@ export const ordersTable = pgTable(
     totalKobo: integer("total_kobo").notNull(),
     modificationNotes: text("modification_notes"),
     status: text("status").notNull().default("awaiting_payment"),
-    fulfillmentStatus: text("fulfillment_status").notNull().default("unfulfilled"),
+    fulfillmentStatus: text("fulfillment_status")
+      .notNull()
+      .default("unfulfilled"),
     paystackReference: text("paystack_reference").unique(),
     paymentChannel: text("payment_channel"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -261,6 +263,7 @@ export const galleryThemesTable = pgTable(
     description: text("description").notNull(),
     // Members can only submit while this is true; the archive stays public either way.
     submissionsOpen: boolean("submissions_open").notNull().default(true),
+    thumbnailKey: text("thumbnail_key"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -285,7 +288,10 @@ export const gallerySubmissionsTable = pgTable(
     title: text("title").notNull(),
     description: text("description").notNull(),
     tools: text("tools").notNull().default(""),
-    tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    tags: jsonb("tags")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     // R2 object keys under gallery/<userId>/. First image is the cover.
     imageKeys: jsonb("image_keys").$type<string[]>().notNull(),
     modelKey: text("model_key"),
