@@ -22,6 +22,17 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
+  function startAnotherSubmission() {
+    setTitle("");
+    setDescription("");
+    setTools("");
+    setTags("");
+    setImages([]);
+    setModel(null);
+    setError("");
+    setDone(false);
+  }
+
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -91,9 +102,21 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           Thanks! Your design will appear in the gallery once a moderator approves it.
         </p>
-        <Link href="/gallery" className="mt-6 inline-flex rounded-full bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white">
-          Back to the gallery
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={startAnotherSubmission}
+            className="inline-flex rounded-full bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+          >
+            Submit another design
+          </button>
+          <Link
+            href="/gallery"
+            className="inline-flex rounded-full border border-slate-200 px-6 py-2.5 text-sm font-semibold transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700"
+          >
+            Back to the gallery
+          </Link>
+        </div>
       </div>
     );
   }
