@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -16,6 +17,7 @@ async function ChallengeContent({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await connection();
   const { slug } = await params;
   const [challenge] = await db
     .select()

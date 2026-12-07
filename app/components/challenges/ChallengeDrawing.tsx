@@ -25,7 +25,7 @@ export default function ChallengeDrawing({ title, slug, material, drawingUrl }: 
           {drawingUrl ? "Admin-provided orthographic drawing" : "Concept reference · dimensions illustrative"}
         </p>
       </div>
-      <div className="overflow-x-auto p-3 sm:p-5">
+      <div className="overflow-x-auto bg-white p-3 sm:p-5">
         {drawingUrl ? (
           <div className="relative mx-auto aspect-[900/470] w-full max-w-5xl">
             <Image
@@ -38,7 +38,7 @@ export default function ChallengeDrawing({ title, slug, material, drawingUrl }: 
             />
           </div>
         ) : (
-        <svg role="img" aria-labelledby="sheet-title sheet-desc" viewBox="0 0 900 470" className="mx-auto min-w-[680px] max-w-full text-slate-700 dark:text-slate-200">
+        <svg role="img" aria-labelledby="sheet-title sheet-desc" viewBox="0 0 900 470" className="mx-auto min-w-[680px] max-w-full text-slate-700">
           <title id="sheet-title">{drawingTitle} orthographic drawing</title>
           <desc id="sheet-desc">Top, front, and side views with center lines, dimension arrows, and an engineering title block.</desc>
           <defs>
@@ -46,7 +46,7 @@ export default function ChallengeDrawing({ title, slug, material, drawingUrl }: 
             <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#94a3b8" strokeOpacity=".12" strokeWidth=".6" /></pattern>
           </defs>
           <rect x="5" y="5" width="890" height="460" rx="2" fill="url(#grid)" stroke="#94a3b8" strokeWidth="1.2" />
-          <g fill="none" stroke={ink} strokeWidth="2.2" className="dark:stroke-slate-300">
+          <g fill="none" stroke={ink} strokeWidth="2.2">
             {hub ? <>
               <circle cx="250" cy="160" r="69" /><circle cx="250" cy="160" r="23" />
               {[0, 90, 180, 270].map((angle) => <circle key={angle} cx={250 + 48 * Math.cos((angle * Math.PI) / 180)} cy={160 + 48 * Math.sin((angle * Math.PI) / 180)} r="7" />)}
@@ -66,7 +66,7 @@ export default function ChallengeDrawing({ title, slug, material, drawingUrl }: 
             <line x1="135" y1="160" x2="355" y2="160" /><line x1="250" y1="76" x2="250" y2="244" />
             <line x1="435" y1="146" x2="650" y2="146" /><line x1="545" y1="84" x2="545" y2="240" />
           </g>
-          <g fill={ink} fontFamily="ui-monospace, monospace" fontSize="11" className="dark:fill-slate-300">
+          <g fill={ink} fontFamily="ui-monospace, monospace" fontSize="11">
             <text x="160" y="72" fontWeight="700">FRONT VIEW</text><text x="460" y="72" fontWeight="700">SIDE VIEW</text><text x="160" y="278" fontWeight="700">TOP VIEW</text>
             <text x="160" y="390">SCALE NTS</text><text x="160" y="407">THIRD ANGLE PROJECTION</text>
           </g>
@@ -75,7 +75,7 @@ export default function ChallengeDrawing({ title, slug, material, drawingUrl }: 
           <g fill="none" stroke="#64748b" strokeWidth="1">
             <path d="M620 410h265v45H620zM730 410v45M810 410v45M620 432h265M810 432v23" />
           </g>
-          <g fill={ink} fontFamily="ui-monospace, monospace" className="dark:fill-slate-200">
+          <g fill={ink} fontFamily="ui-monospace, monospace">
             <text x="628" y="423" fontSize="8">PART / CHALLENGE</text><text x="628" y="446" fontSize="11" fontWeight="700">{title.slice(0, 27)}</text>
             <text x="738" y="423" fontSize="8">MATERIAL</text><text x="738" y="446" fontSize="10">{material.slice(0, 14)}</text>
             <text x="818" y="423" fontSize="8">SHEET</text><text x="818" y="446" fontSize="10">01 / 01</text>

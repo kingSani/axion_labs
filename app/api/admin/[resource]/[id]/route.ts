@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
@@ -75,6 +76,10 @@ export async function PATCH(request: Request, context: Params) {
       ...(targetMassG === undefined ? {} : { targetMassG: targetMassG.toFixed(3) }),
       ...(tolerancePct === undefined ? {} : { tolerancePct: tolerancePct.toFixed(2) }),
     }).where(eq(challengesTable.id, id)).returning();
+    if (updated) {
+      revalidatePath("/challenges");
+      revalidatePath("/challenges/[slug]", "page");
+    }
     return updated ? NextResponse.json(updated) : response("Challenge not found.", 404);
   }
   if (resource === "themes") {
@@ -150,6 +155,10 @@ export async function DELETE(_request: Request, context: Params) {
   if (resource === "challenges") {
     const [updated] = await db.update(challengesTable).set({ isActive: false })
       .where(eq(challengesTable.id, id)).returning({ id: challengesTable.id });
+    if (updated) {
+      revalidatePath("/challenges");
+      revalidatePath("/challenges/[slug]", "page");
+    }
     return updated ? NextResponse.json({ archived: true }) : response("Challenge not found.", 404);
   }
   if (resource === "themes") {

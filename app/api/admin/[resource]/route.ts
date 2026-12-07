@@ -1,4 +1,5 @@
 import { count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
@@ -164,6 +165,8 @@ export async function POST(request: Request, context: Params) {
       targetMassG: parsed.data.targetMassG.toFixed(3),
       tolerancePct: parsed.data.tolerancePct.toFixed(2),
     }).returning();
+    revalidatePath("/challenges");
+    revalidatePath("/challenges/[slug]", "page");
     return NextResponse.json(created, { status: 201 });
   }
   if (resource === "themes") {
