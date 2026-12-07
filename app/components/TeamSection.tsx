@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
+import { UserRound } from "lucide-react";
 import { SectionLabel } from "./LandingComponents";
 
 type TeamMember = {
   id: string;
   name: string;
   role: string;
-  initials: string;
+  image?: string;
   accent: string;
   shortBio: string;
   fullBio: string;
@@ -19,7 +21,7 @@ const TEAM: TeamMember[] = [
     id: "cofounder-1",
     name: "Benjamin Gambo Yahaya",
     role: "Co-Founder",
-    initials: "BG",
+    image: "/team/benjamin.jpeg",
     accent: "from-orange-500 to-amber-500",
     shortBio:
       "Leads engineering vision, hardware prototyping, and strategic partnerships at Axion Labs.",
@@ -29,9 +31,9 @@ const TEAM: TeamMember[] = [
   },
   {
     id: "cofounder-2",
-    name: "Jehoshaphat Urom Ogbonnaya",
+    name: "Jehoshaphat Urom Ogbonnia",
     role: "Co-Founder",
-    initials: "JU",
+    image: "/team/jehoshaphat.jpeg",
     accent: "from-slate-700 to-slate-900",
     shortBio:
       "Drives operations, electronics/PCB direction, and community growth across the platform.",
@@ -41,9 +43,8 @@ const TEAM: TeamMember[] = [
   },
   {
     id: "product-manager",
-    name: "Dora",
+    name: "Dora Dadah",
     role: "Product Manager",
-    initials: "DO",
     accent: "from-emerald-500 to-teal-600",
     shortBio:
       "Shapes the product roadmap, user experience, and feature delivery from concept to launch.",
@@ -55,7 +56,6 @@ const TEAM: TeamMember[] = [
     id: "software-developer",
     name: "Ahmed Sani Galadima",
     role: "Software Developer",
-    initials: "AS",
     accent: "from-indigo-500 to-blue-600",
     shortBio:
       "Architects and builds the Axion Labs web platform, 3D viewers, payments, and cloud infrastructure.",
@@ -88,12 +88,23 @@ export default function TeamSection() {
             key={member.id}
             className="flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
           >
-            {/* Placeholder profile picture — replace with <Image src="..." /> when photos are ready */}
+            {/* Image-style profile placeholder until team photos are available. */}
             <div
-              className={`grid h-20 w-20 place-items-center rounded-2xl bg-gradient-to-br ${member.accent} text-xl font-bold text-white shadow-sm`}
-              aria-hidden="true"
+              role="img"
+              aria-label={`${member.name} profile photo`}
+              className={`relative grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br ${member.accent} text-white shadow-sm`}
             >
-              {member.initials}
+              {member.image ? (
+                <Image
+                  src={member.image}
+                  alt={member.name}
+                  fill
+                  sizes="80px"
+                  className="object-cover"
+                />
+              ) : (
+                <UserRound size={34} strokeWidth={1.5} aria-hidden="true" />
+              )}
             </div>
 
             <p className="mt-5 text-xs font-bold uppercase tracking-wider text-orange-500">
@@ -132,9 +143,21 @@ export default function TeamSection() {
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div
-                  className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${selected.accent} text-lg font-bold text-white`}
+                  role="img"
+                  aria-label={`${selected.name} profile photo`}
+                  className={`relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br ${selected.accent} text-white`}
                 >
-                  {selected.initials}
+                  {selected.image ? (
+                    <Image
+                      src={selected.image}
+                      alt={selected.name}
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <UserRound size={28} strokeWidth={1.5} aria-hidden="true" />
+                  )}
                 </div>
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-orange-500">
