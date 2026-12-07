@@ -24,3 +24,29 @@ body {
   color: var(--foreground);
   font-family: var(--font-space-grotesk), sans-serif;
 }
+
+input[type="file"] {
+  cursor: pointer;
+  color: #475569;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  cursor: pointer;
+  border: 0;
+  border-radius: 9999px;
+  background: #f97316;
+  padding: 0.625rem 1rem;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: #ea580c;
+}
+
+.dark input[type="file"] {
+  color: #cbd5e1;
+}

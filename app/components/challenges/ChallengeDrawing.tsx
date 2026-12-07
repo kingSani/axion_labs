@@ -1,4 +1,6 @@
-type Props = { title: string; slug: string; material: string };
+import Image from "next/image";
+
+type Props = { title: string; slug: string; material: string; drawingUrl?: string };
 
 const ink = "#334155";
 const orange = "#f97316";
@@ -7,7 +9,7 @@ function Dimension({ x1, y1, x2, y2, label, tx, ty }: { x1: number; y1: number; 
   return <g stroke={orange} fill={orange} strokeWidth="1.4"><line x1={x1} y1={y1} x2={x2} y2={y2} markerStart="url(#arrow)" markerEnd="url(#arrow)" /><text x={tx} y={ty} textAnchor="middle" stroke="none" fontSize="11">{label}</text></g>;
 }
 
-export default function ChallengeDrawing({ title, slug, material }: Props) {
+export default function ChallengeDrawing({ title, slug, material, drawingUrl }: Props) {
   const bracket = slug.includes("bracket");
   const hub = slug.includes("hub");
   const drawingTitle = bracket ? "MOUNTING BRACKET" : hub ? "FLANGED HUB" : "CALIBRATION BLOCK";
@@ -19,9 +21,23 @@ export default function ChallengeDrawing({ title, slug, material }: Props) {
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-500">Reference sheet · Orthographic views</p>
           <h2 id="drawing-title" className="mt-1 text-lg font-semibold">2D challenge drawing</h2>
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Concept reference · dimensions illustrative</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {drawingUrl ? "Admin-provided orthographic drawing" : "Concept reference · dimensions illustrative"}
+        </p>
       </div>
       <div className="overflow-x-auto p-3 sm:p-5">
+        {drawingUrl ? (
+          <div className="relative mx-auto aspect-[900/470] w-full max-w-5xl">
+            <Image
+              src={drawingUrl}
+              alt={`${title} orthographic views`}
+              fill
+              unoptimized
+              sizes="(max-width: 1024px) 100vw, 1024px"
+              className="object-contain"
+            />
+          </div>
+        ) : (
         <svg role="img" aria-labelledby="sheet-title sheet-desc" viewBox="0 0 900 470" className="mx-auto min-w-[680px] max-w-full text-slate-700 dark:text-slate-200">
           <title id="sheet-title">{drawingTitle} orthographic drawing</title>
           <desc id="sheet-desc">Top, front, and side views with center lines, dimension arrows, and an engineering title block.</desc>
@@ -66,6 +82,7 @@ export default function ChallengeDrawing({ title, slug, material }: Props) {
           </g>
           <text x="20" y="447" fill={orange} fontSize="9" fontFamily="ui-monospace, monospace">AXION LABS · CHALLENGE SERIES</text>
         </svg>
+        )}
       </div>
     </section>
   );

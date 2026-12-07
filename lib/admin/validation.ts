@@ -17,6 +17,7 @@ export const challengeSchema = z.object({
   slug,
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().min(1).max(5000),
+  drawingSvgKey: z.string().min(1).max(500),
   difficulty: z.enum(["beginner", "intermediate", "advanced"]),
   material: z.string().trim().min(1).max(120),
   densityGCm3: z.coerce.number().positive().max(100),
@@ -32,6 +33,7 @@ export const themeSchema = z.object({
   monthKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().min(1).max(5000),
+  thumbnailKey: z.string().min(1).max(500),
   submissionsOpen: z.boolean(),
 });
 

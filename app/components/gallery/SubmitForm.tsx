@@ -154,7 +154,7 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
       </div>
 
       <label className="block text-sm font-semibold">
-        Images <span className="font-normal text-slate-500">(1–6, the first is the cover)</span>
+        Images <span className="font-normal text-slate-500">(1–6 rendered images; the first is the cover)</span>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -163,11 +163,15 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
           onChange={(e) => setImages(Array.from(e.target.files ?? []).slice(0, 6))}
         />
       </label>
+      <p className="-mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+        Upload rendered views of your design that are suitable for gallery thumbnails.
+        Submissions without rendered images may be rejected.
+      </p>
       {images.length > 0 && <p className="text-xs text-slate-500">{images.length} image{images.length > 1 ? "s" : ""} selected</p>}
 
       <label className="block text-sm font-semibold">
-        3D model <span className="font-normal text-slate-500">(optional · .stl or .glb · max 30 MB)</span>
-        <input type="file" accept=".stl,.glb" className="mt-2 block w-full text-sm" onChange={(e) => setModel(e.target.files?.[0] ?? null)} />
+        3D model <span className="font-normal text-slate-500">(optional · .glb only · max 30 MB; STL files are not accepted)</span>
+        <input type="file" accept=".glb,model/gltf-binary" className="mt-2 block w-full text-sm" onChange={(e) => setModel(e.target.files?.[0] ?? null)} />
       </label>
 
       {error && <p role="alert" className="rounded-2xl bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}

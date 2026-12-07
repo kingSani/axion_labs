@@ -99,6 +99,8 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   const [editing, setEditing] = useState<Row | null>(null);
   const [inspecting, setInspecting] = useState<Row | null>(null);
   const [form, setForm] = useState<Record<string, string | boolean>>({});
+  const [themeThumbnailFile, setThemeThumbnailFile] = useState<File | null>(null);
+  const [challengeDrawingFile, setChallengeDrawingFile] = useState<File | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
   const current = resources.find((item) => item.id === resource)!;
@@ -131,6 +133,8 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
     if (resource === "themes") initial.monthKey = new Date().toISOString().slice(0, 7);
     setEditing(null);
     setForm(initial);
+    setThemeThumbnailFile(null);
+    setChallengeDrawingFile(null);
     setError("");
   }
 
@@ -149,6 +153,8 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
     }
     setEditing(row);
     setForm(values);
+    setThemeThumbnailFile(null);
+    setChallengeDrawingFile(null);
     setError("");
   }
 
@@ -158,9 +164,61 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
     setError("");
     try {
       const id = editing ? rowId(editing) : "";
-      const requestBody = resource === "gallery" && typeof form.tags === "string"
+      let requestBody: Record<string, unknown> = resource === "gallery" && typeof form.tags === "string"
         ? { ...form, tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean) }
         : form;
+      if (resource === "challenges") {
+        if (!editing && !challengeDrawingFile) {
+          throw new Error("Choose an orthographic SVG for this challenge.");
+        }
+        if (challengeDrawingFile) {
+          const uploadRequest = await fetch("/api/admin/challenge-drawing", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fileName: challengeDrawingFile.name,
+              size: challengeDrawingFile.size,
+            }),
+          });
+          const upload = await uploadRequest.json().catch(() => ({}));
+          if (!uploadRequest.ok) {
+            throw new Error(upload.error ?? "Could not prepare the SVG upload.");
+          }
+          const svgUpload = await fetch(upload.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": upload.contentType },
+            body: challengeDrawingFile,
+          });
+          if (!svgUpload.ok) throw new Error("Could not upload the challenge SVG.");
+          requestBody = { ...requestBody, drawingSvgKey: upload.key };
+        }
+      }
+      if (resource === "themes") {
+        if (!editing && !themeThumbnailFile) {
+          throw new Error("Choose a thumbnail image for the theme.");
+        }
+        if (themeThumbnailFile) {
+          const uploadRequest = await fetch("/api/admin/theme-thumbnail", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contentType: themeThumbnailFile.type,
+              size: themeThumbnailFile.size,
+            }),
+          });
+          const upload = await uploadRequest.json().catch(() => ({}));
+          if (!uploadRequest.ok) {
+            throw new Error(upload.error ?? "Could not prepare the theme thumbnail upload.");
+          }
+          const imageUpload = await fetch(upload.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": upload.contentType },
+            body: themeThumbnailFile,
+          });
+          if (!imageUpload.ok) throw new Error("Could not upload the theme thumbnail.");
+          requestBody = { ...requestBody, thumbnailKey: upload.key };
+        }
+      }
       const response = await fetch(`/api/admin/${resource}${id ? `/${id}` : ""}`, {
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -342,6 +400,43 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                   </label>
                 ))}
               </div>
+              {resource === "themes" && (
+                <label className="mt-4 block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Theme thumbnail {editing ? "(optional replacement)" : "(required)"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    required={!editing && !themeThumbnailFile}
+                    onChange={(event) => setThemeThumbnailFile(event.target.files?.[0] ?? null)}
+                    className="block w-full text-sm"
+                  />
+                  <span className="mt-1 block text-xs text-slate-500">
+                    JPEG, PNG or WebP, up to 5 MB. Leave empty when editing to keep the current thumbnail.
+                    {editing && editing.thumbnailKey ? " A thumbnail is already saved." : ""}
+                  </span>
+                </label>
+              )}
+              {resource === "challenges" && (
+                <label className="mt-4 block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Orthographic drawing SVG {editing ? "(optional replacement)" : "(required)"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".svg,image/svg+xml"
+                    required={!editing && !challengeDrawingFile}
+                    onChange={(event) => setChallengeDrawingFile(event.target.files?.[0] ?? null)}
+                    className="block w-full text-sm"
+                  />
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Upload the orthographic views for the model as an SVG (up to 2 MB).
+                    Leave empty when editing to keep the current drawing.
+                    {editing && editing.drawingSvgKey ? " A drawing is already saved." : ""}
+                  </span>
+                </label>
+              )}
               <div className="mt-4 flex justify-end">
                 <button disabled={saving} className="rounded-full bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 dark:bg-orange-500">
                   {saving ? "Saving…" : "Save"}

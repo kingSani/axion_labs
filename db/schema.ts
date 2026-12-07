@@ -49,6 +49,7 @@ export const productsTable = pgTable(
     slug: text("slug").notNull().unique(),
     title: text("title").notNull(),
     description: text("description").notNull(),
+    thumbnailKey: text("thumbnail_key"),
     category: text("category").notNull(),
     modelUrl: text("model_url").notNull(),
     // Closed-mesh volume in cm³, entered/calibrated once per product.
@@ -146,6 +147,7 @@ export const challengesTable = pgTable(
     slug: text("slug").notNull().unique(),
     title: text("title").notNull(),
     description: text("description").notNull(),
+    drawingSvgKey: text("drawing_svg_key"),
     difficulty: text("difficulty").notNull().default("beginner"),
     material: text("material").notNull(),
     // Fixed per challenge so the target mass is unambiguous: mass = volume x density.

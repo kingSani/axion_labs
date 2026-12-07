@@ -13,7 +13,7 @@ export const MODEL_TYPES: Record<string, string> = {
 export const MAX_MODEL_BYTES = 30 * 1024 * 1024;
 
 /** Pending + published entries a member may hold per theme. */
-export const MAX_SUBMISSIONS_PER_THEME = 3;
+export const MAX_SUBMISSIONS_PER_THEME = 10;
 
 export const SUBMISSION_STATUSES = ["pending", "published", "rejected"] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];

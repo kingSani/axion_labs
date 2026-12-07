@@ -9,6 +9,7 @@ import ChallengeAttempt from "@/app/components/challenges/ChallengeAttempt";
 import ChallengeDrawing from "@/app/components/challenges/ChallengeDrawing";
 import LeaderboardTable from "@/app/components/challenges/LeaderboardTable";
 import { getChallengeLeaderboard } from "@/lib/challenges/queries";
+import { publicUrl } from "@/lib/gallery/keys";
 
 async function ChallengeContent({
   params,
@@ -50,6 +51,7 @@ async function ChallengeContent({
         title={challenge.title}
         slug={challenge.slug}
         material={challenge.material}
+        drawingUrl={challenge.drawingSvgKey ? publicUrl(challenge.drawingSvgKey) : undefined}
       />
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px]">

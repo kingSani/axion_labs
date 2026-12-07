@@ -29,8 +29,8 @@ export async function POST(request: Request) {
 
   if (model) {
     const ext = model.fileName.split(".").pop()?.toLowerCase() ?? "";
-    const contentType = MODEL_TYPES[ext];
-    if (!contentType) return fail("3D models must be .stl or .glb files.", 400);
+    if (ext !== "glb") return fail("3D models must be .glb files. STL files are not accepted.", 400);
+    const contentType = MODEL_TYPES.glb;
     if (model.size > MAX_MODEL_BYTES) return fail("The 3D model must be 30 MB or smaller.", 413);
     const key = galleryKey(userId, randomUUID(), ext);
     uploads.push({ kind: "model", key, contentType, uploadUrl: await presignChunkUpload(key, contentType) });

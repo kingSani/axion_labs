@@ -32,27 +32,38 @@ async function ThemeGrid() {
           href={`/gallery/${t.slug}`}
           className="group overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
         >
-          <div className="grid aspect-[16/10] grid-cols-2 grid-rows-2 gap-0.5 bg-slate-200 dark:bg-slate-800">
-            {t.covers.length === 0 ? (
-              <div className="col-span-2 row-span-2 grid place-items-center text-xs font-semibold text-slate-500">
+          <div className="relative aspect-[16/10] overflow-hidden bg-slate-200 dark:bg-slate-800">
+            {t.thumbnailUrl ? (
+              <Image
+                src={t.thumbnailUrl}
+                alt={`${t.title} theme thumbnail`}
+                fill
+                unoptimized
+                sizes="33vw"
+                className="object-cover transition duration-300 group-hover:scale-105"
+              />
+            ) : t.covers.length === 0 ? (
+              <div className="grid h-full w-full place-items-center text-xs font-semibold text-slate-500">
                 No entries yet
               </div>
             ) : (
-              t.covers.map((url, i) => (
-                <div
-                  key={url}
-                  className={`relative overflow-hidden ${t.covers.length === 1 ? "col-span-2 row-span-2" : t.covers.length === 3 && i === 0 ? "row-span-2" : ""}`}
-                >
-                  <Image
-                    src={url}
-                    alt=""
-                    fill
-                    unoptimized
-                    sizes="33vw"
-                    className="object-cover"
-                  />
-                </div>
-              ))
+              <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5">
+                {t.covers.map((url, i) => (
+                  <div
+                    key={url}
+                    className={`relative overflow-hidden ${t.covers.length === 1 ? "col-span-2 row-span-2" : t.covers.length === 3 && i === 0 ? "row-span-2" : ""}`}
+                  >
+                    <Image
+                      src={url}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="33vw"
+                      className="object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
             )}
           </div>
           <div className="p-5">

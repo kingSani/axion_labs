@@ -45,6 +45,7 @@ export async function listThemesWithPreview() {
     return {
       ...theme,
       count: mine.length,
+      thumbnailUrl: theme.thumbnailKey ? publicUrl(theme.thumbnailKey) : null,
       covers: mine.slice(0, 4).map((s) => publicUrl(s.imageKeys[0])),
     };
   });
