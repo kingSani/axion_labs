@@ -26,7 +26,7 @@ const TEAM: TeamMember[] = [
     shortBio:
       "Leads engineering vision, hardware prototyping, and strategic partnerships at Axion Labs.",
     fullBio:
-      "Placeholder bio: Oversees mechanical design standards, 3D printing workflows, and long-term technical direction to make hardware prototyping accessible.",
+      "About Me: Oversees mechanical design standards, 3D printing workflows, and long-term technical direction to make hardware prototyping accessible.",
     focus: ["Mechanical Design", "Hardware Strategy", "Partnerships"],
   },
   {
@@ -38,18 +38,19 @@ const TEAM: TeamMember[] = [
     shortBio:
       "Drives operations, electronics/PCB direction, and community growth across the platform.",
     fullBio:
-      "Placeholder bio: Focuses on PCB and circuit design services, fulfillment operations, and building a thriving community of engineers and makers.",
+      "About Me: Focuses on PCB and circuit design services, fulfillment operations, and building a thriving community of engineers and makers.",
     focus: ["PCB & Circuits", "Operations", "Community"],
   },
   {
     id: "product-manager",
     name: "Dora Dadah",
+    image: "/team/dora.jpeg",
     role: "Product Manager",
     accent: "from-emerald-500 to-teal-600",
     shortBio:
       "Shapes the product roadmap, user experience, and feature delivery from concept to launch.",
     fullBio:
-      "Placeholder bio: Bridges user research, design, and engineering to ensure the store, modelling challenges, and community gallery solve real maker problems.",
+      "About Me: Bridges user research, design, and engineering to ensure the store, modelling challenges, and community gallery solve real maker problems.",
     focus: ["Product Strategy", "User Research", "Roadmapping"],
   },
   {
