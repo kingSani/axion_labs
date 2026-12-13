@@ -80,30 +80,39 @@ async function ChallengeList() {
           </p>
         ) : (
           <ol className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
-            {global.slice(0, 10).map((entry) => (
-              <li
-                key={entry.participantKey}
-                className="flex items-center gap-3 py-2.5"
-              >
-                <span className="w-7 text-center font-mono text-sm font-bold text-orange-500">
-                  {entry.rank}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                  {entry.displayName}
-                  {entry.isGuest && (
-                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800">
-                      Guest
-                    </span>
-                  )}
-                </span>
-                <span className="text-right text-sm font-bold tabular-nums">
-                  {entry.points} pts
-                  <span className="block font-mono text-[10px] font-normal text-slate-500">
-                    {formatElapsed(entry.totalElapsedMs)} total
+            {global.slice(0, 10).map((entry) => {
+              const userId = entry.participantKey.startsWith("u:")
+                ? entry.participantKey.slice(2)
+                : null;
+              return (
+                <li
+                  key={entry.participantKey}
+                  className="flex items-center gap-3 py-2.5"
+                >
+                  <span className="w-7 text-center font-mono text-sm font-bold text-orange-500">
+                    {entry.rank}
                   </span>
-                </span>
-              </li>
-            ))}
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                    {userId ? (
+                      <Link href={`/creators/${userId}`} className="hover:text-orange-500">
+                        {entry.displayName}
+                      </Link>
+                    ) : entry.displayName}
+                    {entry.isGuest && (
+                      <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800">
+                        Guest
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-right text-sm font-bold tabular-nums">
+                    {entry.points} pts
+                    <span className="block font-mono text-[10px] font-normal text-slate-500">
+                      {formatElapsed(entry.totalElapsedMs)} total
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         )}
       </aside>

@@ -3,10 +3,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Headers from "@/app/components/Headers";
 import SubmissionCard from "@/app/components/gallery/SubmissionCard";
+import CommentsSection from "@/app/components/gallery/CommentsSection";
+import LikeButton from "@/app/components/gallery/LikeButton";
 import SubmissionViewer from "@/app/components/gallery/SubmissionViewer";
+import { getCaller } from "@/lib/gallery/admin";
 import { isUuid, monthLabel } from "@/lib/gallery/keys";
 import {
   getPublishedSubmission,
+  getSubmissionEngagement,
   listMoreByCreator,
 } from "@/lib/gallery/queries";
 
@@ -20,7 +24,11 @@ async function SubmissionContent({
   const found = await getPublishedSubmission(id);
   if (!found || found.theme.slug !== themeSlug) notFound();
   const { submission: s, theme } = found;
-  const more = s.userId ? await listMoreByCreator(s.userId, s.id) : [];
+  const caller = await getCaller();
+  const [more, engagement] = await Promise.all([
+    s.userId ? listMoreByCreator(s.userId, s.id) : Promise.resolve([]),
+    getSubmissionEngagement(s.id, caller.userId),
+  ]);
 
   return (
     <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
@@ -55,7 +63,13 @@ async function SubmissionContent({
               {s.creatorName.charAt(0).toUpperCase()}
             </span>
             <div>
-              <p className="text-sm font-semibold">{s.creatorName}</p>
+              {s.userId ? (
+                <Link href={`/creators/${s.userId}`} className="text-sm font-semibold hover:text-orange-500">
+                  {s.creatorName}
+                </Link>
+              ) : (
+                <p className="text-sm font-semibold">{s.creatorName}</p>
+              )}
               {s.publishedAt && (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Published{" "}
@@ -110,6 +124,22 @@ async function SubmissionContent({
           )}
         </aside>
       </div>
+
+      <div className="mt-8">
+        <LikeButton
+          submissionId={s.id}
+          initialCount={engagement.likeCount}
+          initialLiked={engagement.likedByViewer}
+          signedIn={Boolean(caller.userId)}
+        />
+      </div>
+
+      <CommentsSection
+        submissionId={s.id}
+        initialComments={engagement.comments}
+        viewerUserId={caller.userId}
+        viewerIsAdmin={caller.isAdmin}
+      />
 
       {more.length > 0 && (
         <section className="mt-16">

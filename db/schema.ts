@@ -312,3 +312,46 @@ export const gallerySubmissionsTable = pgTable(
     userIdx: index("gallery_submissions_user_idx").on(table.userId),
   }),
 );
+
+export const galleryLikesTable = pgTable(
+  "gallery_likes",
+  {
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => gallerySubmissionsTable.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userInNeonAuth.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.submissionId, table.userId] }),
+    userIdx: index("gallery_likes_user_idx").on(table.userId),
+  }),
+);
+
+export const galleryCommentsTable = pgTable(
+  "gallery_comments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => gallerySubmissionsTable.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => userInNeonAuth.id, {
+      onDelete: "set null",
+    }),
+    authorName: text("author_name").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    submissionIdx: index("gallery_comments_submission_idx").on(
+      table.submissionId,
+      table.createdAt,
+    ),
+  }),
+);

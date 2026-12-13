@@ -1,7 +1,12 @@
 import "server-only";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { galleryThemesTable, gallerySubmissionsTable } from "@/db/schema";
+import {
+  galleryCommentsTable,
+  galleryLikesTable,
+  galleryThemesTable,
+  gallerySubmissionsTable,
+} from "@/db/schema";
 import { modelFormatOf, publicUrl } from "./keys";
 
 type SubmissionRow = typeof gallerySubmissionsTable.$inferSelect;
@@ -129,4 +134,45 @@ export async function listOpenThemes() {
     .from(galleryThemesTable)
     .where(eq(galleryThemesTable.submissionsOpen, true))
     .orderBy(desc(galleryThemesTable.monthKey));
+}
+
+export async function getSubmissionEngagement(
+  submissionId: string,
+  viewerUserId: string | null,
+) {
+  const [[{ likeCount }], viewerLike, comments] = await Promise.all([
+    db
+      .select({ likeCount: count() })
+      .from(galleryLikesTable)
+      .where(eq(galleryLikesTable.submissionId, submissionId)),
+    viewerUserId
+      ? db
+          .select({ submissionId: galleryLikesTable.submissionId })
+          .from(galleryLikesTable)
+          .where(
+            and(
+              eq(galleryLikesTable.submissionId, submissionId),
+              eq(galleryLikesTable.userId, viewerUserId),
+            ),
+          )
+          .limit(1)
+      : Promise.resolve([]),
+    db
+      .select()
+      .from(galleryCommentsTable)
+      .where(eq(galleryCommentsTable.submissionId, submissionId))
+      .orderBy(asc(galleryCommentsTable.createdAt)),
+  ]);
+
+  return {
+    likeCount,
+    likedByViewer: viewerLike.length > 0,
+    comments: comments.map((comment) => ({
+      id: comment.id,
+      userId: comment.userId,
+      authorName: comment.authorName,
+      body: comment.body,
+      createdAt: comment.createdAt.toISOString(),
+    })),
+  };
 }

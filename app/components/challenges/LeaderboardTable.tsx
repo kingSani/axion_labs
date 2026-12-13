@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/lib/challenges/leaderboard";
 
 export default function LeaderboardTable({
@@ -58,30 +59,41 @@ export default function LeaderboardTable({
         </p>
       ) : (
         <ol className={`divide-y divide-slate-100 dark:divide-slate-800 ${loading ? "opacity-50" : ""}`}>
-          {entries.map((entry) => (
-            <li key={entry.attemptId} className="flex items-center gap-4 py-3">
-              <span className="w-8 text-center font-mono text-sm font-bold text-orange-500">
-                {entry.rank}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{entry.displayName}</p>
-                <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>{entry.massErrorPct.toFixed(2)}% off target</span>
-                  {entry.isGuest && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold dark:bg-slate-800">
-                      Guest
-                    </span>
-                  )}
-                  {entry.reviewed && (
-                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                      Reviewed
-                    </span>
-                  )}
-                </p>
-              </div>
-              <span className="font-mono text-sm font-bold tabular-nums">{entry.formattedTime}</span>
-            </li>
-          ))}
+          {entries.map((entry) => {
+            const userId = entry.participantKey.startsWith("u:")
+              ? entry.participantKey.slice(2)
+              : null;
+            return (
+              <li key={entry.attemptId} className="flex items-center gap-4 py-3">
+                <span className="w-8 text-center font-mono text-sm font-bold text-orange-500">
+                  {entry.rank}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">
+                    {userId ? (
+                      <Link href={`/creators/${userId}`} className="hover:text-orange-500">
+                        {entry.displayName}
+                      </Link>
+                    ) : entry.displayName}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{entry.massErrorPct.toFixed(2)}% off target</span>
+                    {entry.isGuest && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold dark:bg-slate-800">
+                        Guest
+                      </span>
+                    )}
+                    {entry.reviewed && (
+                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                        Reviewed
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <span className="font-mono text-sm font-bold tabular-nums">{entry.formattedTime}</span>
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>

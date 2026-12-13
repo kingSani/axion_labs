@@ -1,5 +1,3 @@
-"use client";
-
 import { Suspense } from "react";
 import Headers from "./components/Headers";
 import MarketplaceSection from "./components/MarketplaceSection";
@@ -24,7 +22,24 @@ export default function Home() {
       {/* Marketplace */}
       <MarketplaceSection />
 
-      <CommunitySection />
+      <Suspense
+        fallback={
+          <section id="community" className="bg-white px-6 py-24 dark:bg-slate-900/40">
+            <div className="mx-auto max-w-7xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">Build together</p>
+              <h2 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Community</h2>
+              <p className="mt-4 text-sm text-slate-500">Loading live community highlights…</p>
+              <div className="mt-10 grid gap-5 md:grid-cols-3">
+                {[0, 1, 2].map((item) => (
+                  <div key={item} className="h-64 animate-pulse rounded-3xl bg-slate-100 dark:bg-slate-950" />
+                ))}
+              </div>
+            </div>
+          </section>
+        }
+      >
+        <CommunitySection />
+      </Suspense>
 
       {/* Services */}
       <ServicesSection />
