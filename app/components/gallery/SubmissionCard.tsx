@@ -6,18 +6,17 @@ export type CardProps = {
   themeSlug: string;
   title: string;
   creatorName: string;
+  creatorId: string | null;
   coverUrl: string;
   hasModel: boolean;
   featured: boolean;
 };
 
-export default function SubmissionCard({ id, themeSlug, title, creatorName, coverUrl, hasModel, featured }: CardProps) {
+export default function SubmissionCard({ id, themeSlug, title, creatorName, creatorId, coverUrl, hasModel, featured }: CardProps) {
   return (
-    <Link
-      href={`/gallery/${themeSlug}/${id}`}
-      className="group overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
-    >
-      <div className="relative aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
+    <article className="group overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900">
+      <Link href={`/gallery/${themeSlug}/${id}`} className="block">
+        <div className="relative aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
         {/* unoptimized: images are pre-resized in the browser and served from R2, so we skip paid image optimisation */}
         <Image
           src={coverUrl}
@@ -35,11 +34,12 @@ export default function SubmissionCard({ id, themeSlug, title, creatorName, cove
             <span className="rounded-full bg-slate-900/80 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">3D</span>
           )}
         </div>
-      </div>
+        </div>
+      </Link>
       <div className="p-4">
-        <h3 className="truncate font-semibold tracking-tight group-hover:text-orange-500">{title}</h3>
-        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">by {creatorName}</p>
+        <Link href={`/gallery/${themeSlug}/${id}`} className="block truncate font-semibold tracking-tight group-hover:text-orange-500">{title}</Link>
+        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">by {creatorId ? <Link href={`/creators/${creatorId}`} className="hover:text-orange-500">{creatorName}</Link> : creatorName}</p>
       </div>
-    </Link>
+    </article>
   );
 }

@@ -10,22 +10,18 @@ export default function CTA() {
           <SectionLabel>Start building</SectionLabel>
 
           <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            Have an idea?
-            <span className="block text-orange-500">
-              Let&apos;s make it real
-            </span>
+            Ready to build with the community?
           </h2>
 
           <p className="mt-6 max-w-lg leading-8 text-slate-300">
-            Find the right models, get expert design support, and take your next
-            engineering project from concept to reality
+            Take on a timed CAD challenge, share your latest render or 3D model, and get feedback from fellow makers.
           </p>
 
           <a
-            href="mailto:hello@axionlabs.com"
+            href="/auth/signup"
             className="mt-9 inline-flex rounded-full bg-orange-500 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-orange-600"
           >
-            Get in touch ↗
+            Join Axion Labs ↗
           </a>
         </div>
       </div>

@@ -24,7 +24,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Axion Labs",
   description:
-    "Axion Labs is a unified engineering marketplace and product visualization studio offering downloadable 3D CAD/PCB assets, custom 3D-printed hardware, and mechanical, PCB, and rendering services.",
+    "Axion Labs is an engineering and 3D CAD community featuring timed modelling challenges, live leaderboards, monthly design galleries, and collaborative engineering builds.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

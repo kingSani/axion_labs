@@ -76,10 +76,10 @@ export default function NotFound() {
               </Link>
 
               <Link
-                href="/store"
+                href="/gallery"
                 className="flex h-12 w-full items-center justify-center rounded-full border border-white/10 px-8 text-sm font-semibold text-slate-300 transition-all duration-300 hover:border-white/30 hover:bg-white/5 sm:w-auto"
               >
-                Explore the store
+                Explore the gallery
               </Link>
             </div>
           </div>

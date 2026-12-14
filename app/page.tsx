@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Headers from "./components/Headers";
-import MarketplaceSection from "./components/MarketplaceSection";
 import ServicesSection from "./components/ServicesSection";
 import Footer from "./components/Footer";
 import CTA from "./components/CTA";
@@ -18,9 +17,6 @@ export default function Home() {
 
       {/* Hero */}
       <Hero />
-
-      {/* Marketplace */}
-      <MarketplaceSection />
 
       <Suspense
         fallback={

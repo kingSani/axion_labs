@@ -15,6 +15,7 @@ export type SubmissionCardData = {
   id: string;
   title: string;
   creatorName: string;
+  creatorId: string | null;
   coverUrl: string;
   hasModel: boolean;
   featured: boolean;
@@ -24,6 +25,7 @@ export const toCard = (row: SubmissionRow): SubmissionCardData => ({
   id: row.id,
   title: row.title,
   creatorName: row.creatorName,
+  creatorId: row.userId,
   coverUrl: publicUrl(row.imageKeys[0]),
   hasModel: !!row.modelKey,
   featured: row.featured,

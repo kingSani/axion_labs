@@ -90,9 +90,18 @@ app/
         route.ts
     checkout/
       route.ts
+    community/
+      summary/
+        route.ts
     gallery/
       submissions/
         [id]/
+          comments/
+            [commentId]/
+              route.ts
+            route.ts
+          like/
+            route.ts
           route.ts
         route.ts
       uploads/
@@ -150,7 +159,9 @@ app/
       ChallengeDrawing.tsx
       LeaderboardTable.tsx
     gallery/
+      CommentsSection.tsx
       GalleryModelViewer.tsx
+      LikeButton.tsx
       resize-image.ts
       SubmissionCard.tsx
       SubmissionViewer.tsx
@@ -169,7 +180,11 @@ app/
     MarketplaceSection.tsx
     NotFoundScene.tsx
     ServicesSection.tsx
+    TeamSection.tsx
     ThemeProvider.tsx
+  creators/
+    [id]/
+      page.tsx
   gallery/
     [themeSlug]/
       [id]/
@@ -204,6 +219,8 @@ db/
       migration.sql
     20261207130000_challenge_orthographic_svg/
       migration.sql
+    20261208100000_gallery_likes_comments/
+      migration.sql
     0000_axion_store.sql
   index.js
   index.ts
@@ -228,6 +245,8 @@ lib/
     queries.ts
     stl-mass.test.ts
     stl-mass.ts
+  community/
+    queries.ts
   gallery/
     admin.ts
     constants.ts
@@ -525,6 +544,173 @@ export async function POST() {
 
   await clearGuestToken();
   return NextResponse.json({ claimed: claimed.length });
+}
+
+================
+File: app/api/community/summary/route.ts
+================
+import { NextResponse } from "next/server";
+import { getCommunitySummary } from "@/lib/community/queries";
+
+export async function GET() {
+  return NextResponse.json(await getCommunitySummary());
+}
+
+================
+File: app/api/gallery/submissions/[id]/comments/[commentId]/route.ts
+================
+import { and, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { galleryCommentsTable } from "@/db/schema";
+import { fail } from "@/lib/challenges/http";
+import { getCaller } from "@/lib/gallery/admin";
+import { isUuid } from "@/lib/gallery/keys";
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string; commentId: string }> },
+) {
+  const { id, commentId } = await context.params;
+  const caller = await getCaller();
+  if (!caller.userId) return fail("Sign in first.", 401);
+  if (!isUuid(id) || !isUuid(commentId)) return fail("Comment not found.", 404);
+
+  const [comment] = await db
+    .select()
+    .from(galleryCommentsTable)
+    .where(
+      and(
+        eq(galleryCommentsTable.id, commentId),
+        eq(galleryCommentsTable.submissionId, id),
+      ),
+    )
+    .limit(1);
+  if (!comment || (comment.userId !== caller.userId && !caller.isAdmin)) {
+    return fail("Comment not found.", 404);
+  }
+
+  await db
+    .delete(galleryCommentsTable)
+    .where(eq(galleryCommentsTable.id, commentId));
+  return NextResponse.json({ deleted: true });
+}
+
+================
+File: app/api/gallery/submissions/[id]/comments/route.ts
+================
+import { and, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@/db";
+import { galleryCommentsTable, gallerySubmissionsTable } from "@/db/schema";
+import { fail } from "@/lib/challenges/http";
+import { getCaller } from "@/lib/gallery/admin";
+import { isUuid } from "@/lib/gallery/keys";
+
+const commentSchema = z.object({
+  body: z.string().trim().min(2, "Comment is too short.").max(1000, "Max 1000 characters."),
+});
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const { id } = await context.params;
+  const { userId, name } = await getCaller();
+  if (!userId) return fail("Sign in to comment.", 401);
+  if (!isUuid(id)) return fail("Submission not found.", 404);
+
+  const parsed = commentSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Invalid comment.", 400);
+  }
+
+  const [submission] = await db
+    .select({ id: gallerySubmissionsTable.id })
+    .from(gallerySubmissionsTable)
+    .where(
+      and(
+        eq(gallerySubmissionsTable.id, id),
+        eq(gallerySubmissionsTable.status, "published"),
+      ),
+    )
+    .limit(1);
+  if (!submission) return fail("Submission not found.", 404);
+
+  const [created] = await db
+    .insert(galleryCommentsTable)
+    .values({ submissionId: id, userId, authorName: name, body: parsed.data.body })
+    .returning();
+
+  return NextResponse.json(
+    {
+      id: created.id,
+      userId: created.userId,
+      authorName: created.authorName,
+      body: created.body,
+      createdAt: created.createdAt.toISOString(),
+    },
+    { status: 201 },
+  );
+}
+
+================
+File: app/api/gallery/submissions/[id]/like/route.ts
+================
+import { and, count, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { galleryLikesTable, gallerySubmissionsTable } from "@/db/schema";
+import { fail } from "@/lib/challenges/http";
+import { getCaller } from "@/lib/gallery/admin";
+import { isUuid } from "@/lib/gallery/keys";
+
+export async function POST(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const { id } = await context.params;
+  const { userId } = await getCaller();
+  if (!userId) return fail("Sign in to like designs.", 401);
+  if (!isUuid(id)) return fail("Submission not found.", 404);
+
+  const [submission] = await db
+    .select({ id: gallerySubmissionsTable.id })
+    .from(gallerySubmissionsTable)
+    .where(
+      and(
+        eq(gallerySubmissionsTable.id, id),
+        eq(gallerySubmissionsTable.status, "published"),
+      ),
+    )
+    .limit(1);
+  if (!submission) return fail("Submission not found.", 404);
+
+  const removed = await db
+    .delete(galleryLikesTable)
+    .where(
+      and(
+        eq(galleryLikesTable.submissionId, id),
+        eq(galleryLikesTable.userId, userId),
+      ),
+    )
+    .returning({ submissionId: galleryLikesTable.submissionId });
+
+  const liked = removed.length === 0;
+  if (liked) {
+    await db
+      .insert(galleryLikesTable)
+      .values({ submissionId: id, userId })
+      .onConflictDoNothing();
+  }
+
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(galleryLikesTable)
+    .where(eq(galleryLikesTable.submissionId, id));
+
+  return NextResponse.json({ liked, count: total });
 }
 
 ================
@@ -1054,6 +1240,162 @@ export default function AuthModelPanel() {
 }
 
 ================
+File: app/components/gallery/CommentsSection.tsx
+================
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+export type GalleryComment = {
+  id: string;
+  userId: string | null;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};
+
+export default function CommentsSection({
+  submissionId,
+  initialComments,
+  viewerUserId,
+  viewerIsAdmin,
+}: {
+  submissionId: string;
+  initialComments: GalleryComment[];
+  viewerUserId: string | null;
+  viewerIsAdmin: boolean;
+}) {
+  const pathname = usePathname();
+  const [comments, setComments] = useState(initialComments);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function postComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (body.trim().length < 2 || busy) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/gallery/submissions/${submissionId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not post comment.");
+      setComments((current) => [...current, result as GalleryComment]);
+      setBody("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not post comment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteComment(commentId: string) {
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/gallery/submissions/${submissionId}/comments/${commentId}`,
+        { method: "DELETE" },
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not delete comment.");
+      setComments((current) => current.filter((comment) => comment.id !== commentId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete comment.");
+    }
+  }
+
+  return (
+    <section className="mt-14 rounded-3xl bg-white p-6 shadow-sm sm:p-8 dark:bg-slate-900">
+      <h2 className="text-lg font-semibold tracking-tight">Comments ({comments.length})</h2>
+
+      {viewerUserId ? (
+        <form onSubmit={postComment} className="mt-5 space-y-3">
+          <label className="sr-only" htmlFor="gallery-comment">Write a comment</label>
+          <textarea
+            id="gallery-comment"
+            rows={3}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            maxLength={1000}
+            placeholder="Ask about CAD workflow, tolerances, or print settings…"
+            className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-orange-500 dark:border-slate-700 dark:bg-slate-950"
+          />
+          {error && <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
+          <button
+            type="submit"
+            disabled={busy || body.trim().length < 2}
+            className="rounded-full bg-orange-500 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-orange-600 disabled:opacity-50"
+          >
+            {busy ? "Posting…" : "Post comment"}
+          </button>
+        </form>
+      ) : (
+        <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+          <Link
+            href={`/auth/signin?next=${encodeURIComponent(pathname ?? "/gallery")}`}
+            className="font-semibold text-orange-500 hover:text-orange-600"
+          >
+            Sign in
+          </Link>{" "}
+          to join the conversation.
+        </p>
+      )}
+
+      {error && !viewerUserId && <p role="alert" className="mt-3 text-xs font-semibold text-rose-600">{error}</p>}
+
+      {comments.length === 0 ? (
+        <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
+          No comments yet. Be the first to share feedback.
+        </p>
+      ) : (
+        <ul className="mt-6 divide-y divide-slate-100 dark:divide-slate-800">
+          {comments.map((comment) => {
+            const canDelete = viewerIsAdmin || (!!viewerUserId && comment.userId === viewerUserId);
+            return (
+              <li key={comment.id} className="py-4 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    {comment.userId ? (
+                      <Link href={`/creators/${comment.userId}`} className="text-sm font-semibold hover:text-orange-500">
+                        {comment.authorName}
+                      </Link>
+                    ) : (
+                      <span className="text-sm font-semibold">{comment.authorName}</span>
+                    )}
+                    <time dateTime={comment.createdAt} className="ml-2 text-xs text-slate-400">
+                      {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(comment.createdAt))}
+                    </time>
+                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                      {comment.body}
+                    </p>
+                  </div>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => void deleteComment(comment.id)}
+                      className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+================
 File: app/components/gallery/GalleryModelViewer.tsx
 ================
 "use client";
@@ -1105,6 +1447,80 @@ export default function GalleryModelViewer({ url, format }: { url: string; forma
         <OrbitControls makeDefault enablePan={false} enableDamping dampingFactor={0.07} />
       </Canvas>
     </div>
+  );
+}
+
+================
+File: app/components/gallery/LikeButton.tsx
+================
+"use client";
+
+import { Heart } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+
+export default function LikeButton({
+  submissionId,
+  initialCount,
+  initialLiked,
+  signedIn,
+}: {
+  submissionId: string;
+  initialCount: number;
+  initialLiked: boolean;
+  signedIn: boolean;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [liked, setLiked] = useState(initialLiked);
+  const [count, setCount] = useState(initialCount);
+  const [busy, setBusy] = useState(false);
+
+  async function toggle() {
+    if (!signedIn) {
+      router.push(`/auth/signin?next=${encodeURIComponent(pathname ?? "/gallery")}`);
+      return;
+    }
+    if (busy) return;
+
+    const previousLiked = liked;
+    const previousCount = count;
+    setLiked(!liked);
+    setCount(Math.max(0, liked ? count - 1 : count + 1));
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/gallery/submissions/${submissionId}/like`, {
+        method: "POST",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not update like.");
+      setLiked(result.liked as boolean);
+      setCount(result.count as number);
+    } catch {
+      setLiked(previousLiked);
+      setCount(previousCount);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void toggle()}
+      disabled={busy}
+      aria-pressed={liked}
+      aria-label={`${liked ? "Unlike" : "Like"} this design`}
+      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+        liked
+          ? "border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400"
+          : "border-slate-200 text-slate-700 hover:border-orange-400 dark:border-slate-700 dark:text-slate-200"
+      }`}
+    >
+      <Heart size={16} className={liked ? "fill-orange-500 text-orange-500" : ""} />
+      <span className="tabular-nums">{count}</span>
+      <span>{count === 1 ? "Like" : "Likes"}</span>
+    </button>
   );
 }
 
@@ -1284,65 +1700,6 @@ export type ModelMeasurements = {
 };
 
 ================
-File: app/components/CommunitySection.tsx
-================
-import Link from "next/link";
-
-const communityLinks = [
-  {
-    title: "Modelling challenges",
-    description: "Build to a brief, hit the target mass, and compare your time on the leaderboard.",
-    href: "/challenges",
-    tag: "Compete",
-    icon: "⌁",
-  },
-  {
-    title: "Community gallery",
-    description: "Explore finished models, technical drawings, and projects shared by the community.",
-    href: "/gallery",
-    tag: "Explore",
-    icon: "▧",
-  },
-  {
-    title: "Monthly themes",
-    description: "See this month’s design prompt and browse entries from past themes.",
-    href: "/gallery#themes",
-    tag: "Create",
-    icon: "◷",
-  },
-];
-
-export default function CommunitySection() {
-  return (
-    <section id="community" className="bg-white px-6 py-24 dark:bg-slate-900/40">
-      <div className="mx-auto max-w-7xl">
-        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">Build together</p>
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Community</h2>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-400">Take on a challenge, share a design, or start with the latest monthly theme.</p>
-          </div>
-          <Link href="/challenges" className="text-sm font-semibold text-orange-500 hover:text-orange-600">Explore the community ↗</Link>
-        </div>
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {communityLinks.map((item) => (
-            <Link key={item.title} href={item.href} className="group rounded-3xl border border-slate-200 bg-slate-50 p-7 transition hover:-translate-y-1 hover:border-orange-300 hover:bg-orange-50/60 dark:border-slate-800 dark:bg-slate-950 dark:hover:bg-slate-900">
-              <div className="flex items-center justify-between">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-500/10 text-2xl text-orange-500">{item.icon}</span>
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{item.tag}</span>
-              </div>
-              <h3 className="mt-8 text-xl font-semibold tracking-tight group-hover:text-orange-500">{item.title}</h3>
-              <p className="mt-3 min-h-14 text-sm leading-6 text-slate-600 dark:text-slate-400">{item.description}</p>
-              <span className="mt-6 inline-flex text-sm font-semibold text-orange-500">Explore ↗</span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-================
 File: app/components/NotFoundScene.tsx
 ================
 "use client";
@@ -1439,6 +1796,185 @@ export default function NotFoundScene() {
         <BouncingBall />
       </Canvas>
     </div>
+  );
+}
+
+================
+File: app/creators/[id]/page.tsx
+================
+import Link from "next/link";
+import { and, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { db } from "@/db";
+import {
+  attemptsTable,
+  challengesTable,
+  gallerySubmissionsTable,
+  galleryThemesTable,
+  userInNeonAuth,
+} from "@/db/schema";
+import Headers from "@/app/components/Headers";
+import SubmissionCard from "@/app/components/gallery/SubmissionCard";
+import { INVALIDATING_FLAGS } from "@/lib/challenges/constants";
+import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import { formatElapsed } from "@/lib/challenges/leaderboard";
+import { isUuid } from "@/lib/gallery/keys";
+import { toCard } from "@/lib/gallery/queries";
+
+async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+
+  const [user] = await db
+    .select({ id: userInNeonAuth.id, name: userInNeonAuth.name })
+    .from(userInNeonAuth)
+    .where(eq(userInNeonAuth.id, id))
+    .limit(1);
+  if (!user) notFound();
+
+  const [submissions, attemptRows, globalBoard] = await Promise.all([
+    db
+      .select({ submission: gallerySubmissionsTable, themeSlug: galleryThemesTable.slug })
+      .from(gallerySubmissionsTable)
+      .innerJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
+      .where(
+        and(
+          eq(gallerySubmissionsTable.userId, id),
+          eq(gallerySubmissionsTable.status, "published"),
+        ),
+      )
+      .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt)),
+    db
+      .select({
+        id: attemptsTable.id,
+        elapsedMs: attemptsTable.elapsedMs,
+        massErrorPct: attemptsTable.massErrorPct,
+        flags: attemptsTable.flags,
+        reviewStatus: attemptsTable.reviewStatus,
+        challengeTitle: challengesTable.title,
+        challengeSlug: challengesTable.slug,
+      })
+      .from(attemptsTable)
+      .innerJoin(challengesTable, eq(attemptsTable.challengeId, challengesTable.id))
+      .where(
+        and(
+          eq(attemptsTable.userId, id),
+          eq(attemptsTable.status, "verified"),
+          eq(attemptsTable.massValid, true),
+          isNotNull(attemptsTable.elapsedMs),
+          gt(attemptsTable.elapsedMs, 0),
+          ne(attemptsTable.reviewStatus, "rejected"),
+          eq(challengesTable.isActive, true),
+        ),
+      )
+      .orderBy(desc(attemptsTable.submittedAt)),
+    getGlobalLeaderboard("all"),
+  ]);
+
+  const attempts = attemptRows
+    .filter((attempt) =>
+      attempt.flags.every(
+        (flag) => !INVALIDATING_FLAGS.includes(flag.type) || attempt.reviewStatus === "approved",
+      ),
+    )
+    .slice(0, 20);
+  const standing = globalBoard.find((entry) => entry.participantKey === `u:${id}`);
+  const name = user.name.trim() || "Community member";
+  const badges: string[] = [];
+  if (standing && standing.rank <= 10) badges.push(`Top ${standing.rank} Builder`);
+  if (submissions.some((row) => row.submission.featured)) badges.push("Featured Creator");
+  if (submissions.some((row) => Boolean(row.submission.modelKey))) badges.push("3D Maker");
+  if (attempts.some((attempt) => attempt.reviewStatus === "approved")) badges.push("Video Verified");
+
+  return (
+    <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
+      <div className="rounded-3xl bg-white p-6 shadow-sm sm:p-8 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-5">
+          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-orange-500/10 text-2xl font-bold text-orange-500">
+            {name.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{name}</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {standing
+                ? `Global Rank #${standing.rank} · ${standing.points} pts · ${standing.challengesCompleted} challenge${standing.challengesCompleted === 1 ? "" : "s"}`
+                : "Axion Labs Community Member"}
+              {" · "}
+              {submissions.length} published design{submissions.length === 1 ? "" : "s"}
+            </p>
+            {badges.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {badges.map((badge) => (
+                  <span key={badge} className="rounded-full bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-600 dark:text-orange-400">
+                    {badge}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold tracking-tight">Published designs</h2>
+        {submissions.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No published gallery designs yet.</p>
+        ) : (
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {submissions.map(({ submission, themeSlug }) => (
+              <SubmissionCard key={submission.id} themeSlug={themeSlug} {...toCard(submission)} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-12">
+        <h2 className="text-xl font-semibold tracking-tight">Verified challenge times</h2>
+        {attempts.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No verified challenge times yet.</p>
+        ) : (
+          <div className="mt-5 divide-y divide-slate-100 rounded-3xl bg-white p-5 shadow-sm dark:divide-slate-800 dark:bg-slate-900">
+            {attempts.map((attempt) => (
+              <div key={attempt.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                <div>
+                  <Link href={`/challenges/${attempt.challengeSlug}`} className="text-sm font-semibold hover:text-orange-500">
+                    {attempt.challengeTitle}
+                  </Link>
+                  {attempt.massErrorPct !== null && (
+                    <p className="text-xs text-slate-500">{Number(attempt.massErrorPct).toFixed(2)}% off target</p>
+                  )}
+                </div>
+                <span className="font-mono text-sm font-bold tabular-nums text-orange-500">
+                  {attempt.elapsedMs !== null ? formatElapsed(attempt.elapsedMs) : "—"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function CreatorPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <Suspense fallback={null}>
+        <Headers />
+      </Suspense>
+      <Suspense
+        fallback={
+          <div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12">
+            <div className="h-full rounded-3xl bg-white dark:bg-slate-900" />
+          </div>
+        }
+      >
+        <CreatorContent params={params} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -4462,6 +4998,30 @@ ALTER TABLE "modelling_challenges"
   ADD COLUMN IF NOT EXISTS "drawing_svg_key" text;
 
 ================
+File: db/migrations/20261208100000_gallery_likes_comments/migration.sql
+================
+CREATE TABLE IF NOT EXISTS "gallery_likes" (
+  "submission_id" uuid NOT NULL REFERENCES "gallery_submissions"("id") ON DELETE CASCADE,
+  "user_id" uuid NOT NULL REFERENCES "neon_auth"."user"("id") ON DELETE CASCADE,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY ("submission_id", "user_id")
+);
+
+CREATE INDEX IF NOT EXISTS "gallery_likes_user_idx" ON "gallery_likes" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "gallery_comments" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "submission_id" uuid NOT NULL REFERENCES "gallery_submissions"("id") ON DELETE CASCADE,
+  "user_id" uuid REFERENCES "neon_auth"."user"("id") ON DELETE SET NULL,
+  "author_name" text NOT NULL,
+  "body" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS "gallery_comments_submission_idx"
+  ON "gallery_comments" ("submission_id", "created_at");
+
+================
 File: db/migrations/0000_axion_store.sql
 ================
 -- Neon Managed Auth creates and owns the neon_auth schema.
@@ -5389,6 +5949,90 @@ export function checkMass(
 ): { valid: boolean; errorPct: number } {
   const errorPct = (Math.abs(massG - targetG) / targetG) * 100;
   return { valid: errorPct <= tolerancePct, errorPct };
+}
+
+================
+File: lib/community/queries.ts
+================
+import "server-only";
+import { desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { gallerySubmissionsTable, galleryThemesTable } from "@/db/schema";
+import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import { monthLabel, publicUrl } from "@/lib/gallery/keys";
+import { listThemesWithPreview } from "@/lib/gallery/queries";
+
+export type CommunitySummary = {
+  leaders: { rank: number; displayName: string; points: number; userId: string | null }[];
+  featured: {
+    id: string;
+    title: string;
+    creatorName: string;
+    userId: string | null;
+    coverUrl: string;
+    href: string;
+  } | null;
+  theme: {
+    title: string;
+    monthLabel: string;
+    count: number;
+    submissionsOpen: boolean;
+    href: string;
+  } | null;
+};
+
+export async function getCommunitySummary(): Promise<CommunitySummary> {
+  const [themes, standings, featuredRows] = await Promise.all([
+    listThemesWithPreview(),
+    getGlobalLeaderboard("all"),
+    db
+      .select({
+        id: gallerySubmissionsTable.id,
+        title: gallerySubmissionsTable.title,
+        creatorName: gallerySubmissionsTable.creatorName,
+        userId: gallerySubmissionsTable.userId,
+        imageKeys: gallerySubmissionsTable.imageKeys,
+        themeSlug: galleryThemesTable.slug,
+      })
+      .from(gallerySubmissionsTable)
+      .innerJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
+      .where(eq(gallerySubmissionsTable.status, "published"))
+      .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt))
+      .limit(1),
+  ]);
+
+  const activeTheme = themes.find((theme) => theme.submissionsOpen) ?? null;
+  const featured = featuredRows[0] ?? null;
+
+  return {
+    leaders: standings.slice(0, 3).map((entry) => ({
+      rank: entry.rank,
+      displayName: entry.displayName,
+      points: entry.points,
+      userId: entry.participantKey.startsWith("u:")
+        ? entry.participantKey.slice(2)
+        : null,
+    })),
+    featured: featured
+      ? {
+          id: featured.id,
+          title: featured.title,
+          creatorName: featured.creatorName,
+          userId: featured.userId,
+          coverUrl: publicUrl(featured.imageKeys[0]),
+          href: `/gallery/${featured.themeSlug}/${featured.id}`,
+        }
+      : null,
+    theme: activeTheme
+      ? {
+          title: activeTheme.title,
+          monthLabel: monthLabel(activeTheme.monthKey),
+          count: activeTheme.count,
+          submissionsOpen: activeTheme.submissionsOpen,
+          href: `/gallery/${activeTheme.slug}`,
+        }
+      : null,
+  };
 }
 
 ================
@@ -7831,99 +8475,6 @@ export type AccountTab =
   | "settings";
 
 ================
-File: app/components/challenges/LeaderboardTable.tsx
-================
-"use client";
-
-import { useEffect, useState } from "react";
-import type { LeaderboardEntry, LeaderboardPeriod } from "@/lib/challenges/leaderboard";
-
-export default function LeaderboardTable({
-  slug,
-  initialEntries,
-}: {
-  slug: string;
-  initialEntries: LeaderboardEntry[];
-}) {
-  const [period, setPeriod] = useState<LeaderboardPeriod>("all");
-  const [entries, setEntries] = useState(initialEntries);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (period === "all") setEntries(initialEntries);
-  }, [initialEntries, period]);
-
-  async function choose(next: LeaderboardPeriod) {
-    if (next === period) return;
-    setPeriod(next);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/challenges/${slug}/leaderboard?period=${next}`);
-      if (res.ok) setEntries((await res.json()).entries);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold tracking-tight">Leaderboard</h2>
-        <div className="flex rounded-full bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800">
-          {(["all", "month"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => choose(value)}
-              className={`rounded-full px-3 py-1.5 transition ${
-                period === value
-                  ? "bg-orange-500 text-white"
-                  : "text-slate-600 hover:text-orange-500 dark:text-slate-300"
-              }`}
-            >
-              {value === "all" ? "All time" : "This month"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {entries.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          No verified times yet. Be the first on the board.
-        </p>
-      ) : (
-        <ol className={`divide-y divide-slate-100 dark:divide-slate-800 ${loading ? "opacity-50" : ""}`}>
-          {entries.map((entry) => (
-            <li key={entry.attemptId} className="flex items-center gap-4 py-3">
-              <span className="w-8 text-center font-mono text-sm font-bold text-orange-500">
-                {entry.rank}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{entry.displayName}</p>
-                <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>{entry.massErrorPct.toFixed(2)}% off target</span>
-                  {entry.isGuest && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold dark:bg-slate-800">
-                      Guest
-                    </span>
-                  )}
-                  {entry.reviewed && (
-                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                      Reviewed
-                    </span>
-                  )}
-                </p>
-              </div>
-              <span className="font-mono text-sm font-bold tabular-nums">{entry.formattedTime}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-================
 File: app/components/store/ModelViewer.tsx
 ================
 "use client";
@@ -8063,6 +8614,137 @@ export default function ModelViewer({
 }
 
 ================
+File: app/components/CommunitySection.tsx
+================
+import Image from "next/image";
+import Link from "next/link";
+import { connection } from "next/server";
+import { getCommunitySummary } from "@/lib/community/queries";
+
+export default async function CommunitySection() {
+  await connection();
+  const data = await getCommunitySummary();
+
+  return (
+    <section id="community" className="bg-white px-6 py-24 dark:bg-slate-900/40">
+      <div className="mx-auto max-w-7xl">
+        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">
+          Build together
+        </p>
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Community</h2>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-400">
+              Take on a challenge, share a design, or start with the latest monthly theme.
+            </p>
+          </div>
+          <Link href="/challenges" className="text-sm font-semibold text-orange-500 hover:text-orange-600">
+            Explore the community ↗
+          </Link>
+        </div>
+
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <div className="flex flex-col rounded-3xl border border-slate-200 bg-slate-50 p-7 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex items-center justify-between">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-500/10 text-2xl text-orange-500">⌁</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Compete</span>
+            </div>
+            <h3 className="mt-6 text-xl font-semibold tracking-tight">Modelling challenges</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
+              Build to a brief, hit the target mass, and climb the standings.
+            </p>
+            {data.leaders.length ? (
+              <ol className="mt-5 space-y-2 rounded-2xl bg-white p-3.5 text-xs dark:bg-slate-900">
+                {data.leaders.map((leader) => (
+                  <li key={`${leader.rank}-${leader.displayName}`} className="flex items-center justify-between gap-2">
+                    <span className="truncate">
+                      <span className="mr-2 font-mono font-bold text-orange-500">#{leader.rank}</span>
+                      {leader.userId ? (
+                        <Link href={`/creators/${leader.userId}`} className="font-semibold hover:text-orange-500">
+                          {leader.displayName}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold">{leader.displayName}</span>
+                      )}
+                    </span>
+                    <span className="font-mono font-bold text-slate-500">{leader.points} pts</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-5 text-xs text-slate-500">No verified challenge results yet.</p>
+            )}
+            <Link href="/challenges" className="mt-auto inline-flex pt-6 text-sm font-semibold text-orange-500 hover:text-orange-600">
+              View challenges ↗
+            </Link>
+          </div>
+
+          <div className="flex flex-col rounded-3xl border border-slate-200 bg-slate-50 p-7 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex items-center justify-between">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-500/10 text-2xl text-orange-500">▧</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Explore</span>
+            </div>
+            <h3 className="mt-6 text-xl font-semibold tracking-tight">Community gallery</h3>
+            {data.featured ? (
+              <div className="mt-4 overflow-hidden rounded-2xl bg-white dark:bg-slate-900">
+                <Link href={data.featured.href} className="relative block aspect-[16/9] bg-slate-200 dark:bg-slate-800">
+                  <Image src={data.featured.coverUrl} alt={data.featured.title} fill unoptimized sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" />
+                </Link>
+                <div className="p-3">
+                  <Link href={data.featured.href} className="block truncate text-sm font-semibold hover:text-orange-500">
+                    {data.featured.title}
+                  </Link>
+                  <p className="text-xs text-slate-500">
+                    by{" "}
+                    {data.featured.userId ? (
+                      <Link href={`/creators/${data.featured.userId}`} className="hover:text-orange-500">
+                        {data.featured.creatorName}
+                      </Link>
+                    ) : data.featured.creatorName}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
+                Explore finished models, technical drawings, and projects shared by the community.
+              </p>
+            )}
+            <Link href="/gallery" className="mt-auto inline-flex pt-6 text-sm font-semibold text-orange-500 hover:text-orange-600">
+              Explore gallery ↗
+            </Link>
+          </div>
+
+          <div className="flex flex-col rounded-3xl border border-slate-200 bg-slate-50 p-7 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex items-center justify-between">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-500/10 text-2xl text-orange-500">◷</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                {data.theme?.monthLabel ?? "Create"}
+              </span>
+            </div>
+            <h3 className="mt-6 text-xl font-semibold tracking-tight">{data.theme?.title ?? "Monthly themes"}</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
+              {data.theme
+                ? `${data.theme.count} published ${data.theme.count === 1 ? "entry" : "entries"} · Submissions open`
+                : "See this month’s design prompt and browse entries from past themes."}
+            </p>
+            <div className="mt-auto flex flex-wrap gap-4 pt-6 text-sm font-semibold">
+              <Link href={data.theme?.href ?? "/gallery#themes"} className="text-orange-500 hover:text-orange-600">
+                {data.theme ? "Browse theme ↗" : "Browse themes ↗"}
+              </Link>
+              {data.theme?.submissionsOpen && (
+                <Link href="/gallery/submit" className="text-slate-600 hover:text-orange-500 dark:text-slate-300">
+                  Submit design
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+================
 File: app/components/CTA.tsx
 ================
 import { SectionLabel } from "./LandingComponents";
@@ -8095,127 +8777,6 @@ export default function CTA() {
             Get in touch ↗
           </a>
         </div>
-      </div>
-    </section>
-  );
-}
-
-================
-File: app/components/Footer.tsx
-================
-import Image from "next/image";
-import { useSyncExternalStore } from "react";
-const subscribe = () => () => {};
-const getClientYear = () => new Date().getFullYear();
-const getServerYear = () => 2026;
-export default function Footer() {
-  const year = useSyncExternalStore(subscribe, getClientYear, getServerYear);
-  return (
-    <footer className="px-6 py-8">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-sm text-slate-500 sm:flex-row">
-        <Image
-          src="/axion-logo.svg"
-          alt="Axion Labs"
-          width={36}
-          height={36}
-          className="h-9 w-9 object-contain"
-        />
-
-        <p>© {year} Axion Labs. All rights reserved.</p>
-
-        <p>Built for curious minds</p>
-      </div>
-    </footer>
-  );
-}
-
-================
-File: app/components/Hero.tsx
-================
-import { OrbitControls } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
-import { Suspense } from "react";
-import { HeroModel } from "./LandingComponents";
-
-export default function Hero() {
-  return (
-    <section className="relative mx-auto grid min-h-170 max-w-7xl items-center gap-8 px-6 py-16 lg:grid-cols-2 lg:py-10">
-      <div className="relative z-10">
-        <h1 className="max-w-2xl text-5xl font-semibold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
-          Axion Labs
-          <span className="block text-4xl max-w-2xl text-orange-500">
-            Turning ideas into things that work
-          </span>
-        </h1>
-
-        <p className="mt-7 max-w-lg text-base leading-8 text-slate-600 dark:text-slate-400">
-          Discover 3D printable models, explore engineering projects, and get
-          the design support you need to bring your ideas to life
-        </p>
-
-        <div className="mt-9 flex flex-wrap items-center gap-4">
-          <a
-            href="#models"
-            className="rounded-full bg-orange-500 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-orange-600"
-          >
-            Explore the marketplace ↗
-          </a>
-
-          <a
-            href="#services"
-            className="rounded-full px-7 py-3.5 text-sm font-semibold text-slate-700 transition hover:text-orange-500 dark:text-slate-300"
-          >
-            Our services
-          </a>
-        </div>
-
-        <div className="mt-14 flex flex-wrap gap-10">
-          <div>
-            <p className="text-2xl font-semibold">3D</p>
-            <p className="mt-1 text-xs text-slate-500">Printable models</p>
-          </div>
-          <div>
-            <p className="text-2xl font-semibold">PCB</p>
-            <p className="mt-1 text-xs text-slate-500">Circuit boards</p>
-          </div>
-          <div>
-            <p className="text-2xl font-semibold">CAD</p>
-            <p className="mt-1 text-xs text-slate-500">Design support</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Floating 3D model */}
-      <div className="relative h-110 w-full lg:h-145">
-        <div className="pointer-events-none absolute inset-[10%] rounded-full bg-orange-500/10 blur-[100px]" />
-
-        <Canvas
-          camera={{ position: [0, 0, 5], fov: 45 }}
-          dpr={[1, 2]}
-          gl={{ alpha: true, antialias: true }}
-        >
-          <ambientLight intensity={1.2} />
-
-          <directionalLight position={[4, 5, 3]} intensity={2} />
-
-          <pointLight position={[-4, -2, -3]} intensity={1.5} color="#f97316" />
-
-          <Suspense fallback={null}>
-            <HeroModel />
-          </Suspense>
-
-          <OrbitControls
-            enablePan={false}
-            enableZoom={false}
-            enableRotate
-            autoRotate
-            autoRotateSpeed={0.7}
-            minDistance={3}
-            maxDistance={8}
-            enableDamping
-            dampingFactor={0.05}
-          />
-        </Canvas>
       </div>
     </section>
   );
@@ -8319,161 +8880,6 @@ export function useTheme() {
   const value = useContext(ThemeContext);
   if (!value) throw new Error("useTheme must be used inside ThemeProvider");
   return value;
-}
-
-================
-File: app/gallery/[themeSlug]/[id]/page.tsx
-================
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import Headers from "@/app/components/Headers";
-import SubmissionCard from "@/app/components/gallery/SubmissionCard";
-import SubmissionViewer from "@/app/components/gallery/SubmissionViewer";
-import { isUuid, monthLabel } from "@/lib/gallery/keys";
-import {
-  getPublishedSubmission,
-  listMoreByCreator,
-} from "@/lib/gallery/queries";
-
-async function SubmissionContent({
-  params,
-}: {
-  params: Promise<{ themeSlug: string; id: string }>;
-}) {
-  const { themeSlug, id } = await params;
-  if (!isUuid(id)) notFound();
-  const found = await getPublishedSubmission(id);
-  if (!found || found.theme.slug !== themeSlug) notFound();
-  const { submission: s, theme } = found;
-  const more = s.userId ? await listMoreByCreator(s.userId, s.id) : [];
-
-  return (
-    <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-      <Link
-        href={`/gallery/${theme.slug}`}
-        className="text-sm font-semibold text-slate-500 hover:text-orange-500 dark:text-slate-400"
-      >
-        ← {monthLabel(theme.monthKey)} · {theme.title}
-      </Link>
-
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
-        <SubmissionViewer
-          title={s.title}
-          imageUrls={s.imageUrls}
-          modelUrl={s.modelUrl}
-          modelFormat={s.modelFormat as "stl" | "glb" | null}
-        />
-
-        <aside className="h-fit rounded-3xl bg-white p-6 shadow-sm sm:p-7 dark:bg-slate-900">
-          {s.featured && (
-            <span className="mb-3 inline-flex rounded-full bg-orange-500 px-3 py-1 text-[11px] font-bold text-white">
-              Featured
-            </span>
-          )}
-          <h1 className="text-2xl font-bold tracking-tight">{s.title}</h1>
-
-          <div className="mt-4 flex items-center gap-3">
-            <span
-              className="grid h-10 w-10 place-items-center rounded-full bg-orange-500/10 text-sm font-bold text-orange-500"
-              aria-hidden="true"
-            >
-              {s.creatorName.charAt(0).toUpperCase()}
-            </span>
-            <div>
-              <p className="text-sm font-semibold">{s.creatorName}</p>
-              {s.publishedAt && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Published{" "}
-                  {new Intl.DateTimeFormat("en-GB", {
-                    dateStyle: "medium",
-                    timeZone: "UTC",
-                  }).format(s.publishedAt)}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {s.description}
-          </p>
-
-          <dl className="mt-6 space-y-3 text-sm">
-            {s.tools && (
-              <div>
-                <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Made with
-                </dt>
-                <dd className="mt-0.5 font-medium">{s.tools}</dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Theme
-              </dt>
-              <dd className="mt-0.5 font-medium">
-                <Link
-                  href={`/gallery/${theme.slug}`}
-                  className="hover:text-orange-500"
-                >
-                  {theme.title} · {monthLabel(theme.monthKey)}
-                </Link>
-              </dd>
-            </div>
-          </dl>
-
-          {s.tags.length > 0 && (
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {s.tags.map((tag) => (
-                <li
-                  key={tag}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800"
-                >
-                  #{tag}
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-      </div>
-
-      {more.length > 0 && (
-        <section className="mt-16">
-          <h2 className="text-lg font-semibold tracking-tight">
-            More from {s.creatorName}
-          </h2>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {more.map((m) => (
-              <SubmissionCard key={m.id} {...m} />
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-
-export default function SubmissionPage({
-  params,
-}: {
-  params: Promise<{ themeSlug: string; id: string }>;
-}) {
-  return (
-    <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Suspense fallback={null}>
-        <Headers />
-      </Suspense>
-      <Suspense
-        fallback={
-          <div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12">
-            <div className="h-full rounded-3xl bg-white dark:bg-slate-900" />
-          </div>
-        }
-      >
-        <SubmissionContent params={params} />
-      </Suspense>
-    </main>
-  );
 }
 
 ================
@@ -8958,142 +9364,6 @@ export const MAX_SUBMISSIONS_PER_THEME = 10;
 
 export const SUBMISSION_STATUSES = ["pending", "published", "rejected"] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
-
-================
-File: lib/gallery/queries.ts
-================
-import "server-only";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
-import { db } from "@/db";
-import { galleryThemesTable, gallerySubmissionsTable } from "@/db/schema";
-import { modelFormatOf, publicUrl } from "./keys";
-
-type SubmissionRow = typeof gallerySubmissionsTable.$inferSelect;
-
-export type SubmissionCardData = {
-  id: string;
-  title: string;
-  creatorName: string;
-  coverUrl: string;
-  hasModel: boolean;
-  featured: boolean;
-};
-
-export const toCard = (row: SubmissionRow): SubmissionCardData => ({
-  id: row.id,
-  title: row.title,
-  creatorName: row.creatorName,
-  coverUrl: publicUrl(row.imageKeys[0]),
-  hasModel: !!row.modelKey,
-  featured: row.featured,
-});
-
-const published = eq(gallerySubmissionsTable.status, "published");
-
-/** Newest month first. Includes per-theme counts and up to four cover images. */
-export async function listThemesWithPreview() {
-  const [themes, subs] = await Promise.all([
-    db.select().from(galleryThemesTable).orderBy(desc(galleryThemesTable.monthKey)),
-    db
-      .select({
-        themeId: gallerySubmissionsTable.themeId,
-        imageKeys: gallerySubmissionsTable.imageKeys,
-      })
-      .from(gallerySubmissionsTable)
-      .where(published)
-      .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt)),
-  ]);
-
-  return themes.map((theme) => {
-    const mine = subs.filter((s) => s.themeId === theme.id);
-    return {
-      ...theme,
-      count: mine.length,
-      thumbnailUrl: theme.thumbnailKey ? publicUrl(theme.thumbnailKey) : null,
-      covers: mine.slice(0, 4).map((s) => publicUrl(s.imageKeys[0])),
-    };
-  });
-}
-
-export async function getThemeBySlug(slug: string) {
-  const [theme] = await db
-    .select()
-    .from(galleryThemesTable)
-    .where(eq(galleryThemesTable.slug, slug))
-    .limit(1);
-  return theme ?? null;
-}
-
-/** Previous (older) and next (newer) month relative to the given theme. */
-export async function getAdjacentThemes(monthKey: string) {
-  const all = await db
-    .select({
-      slug: galleryThemesTable.slug,
-      title: galleryThemesTable.title,
-      monthKey: galleryThemesTable.monthKey,
-    })
-    .from(galleryThemesTable)
-    .orderBy(asc(galleryThemesTable.monthKey));
-  const i = all.findIndex((t) => t.monthKey === monthKey);
-  return { older: i > 0 ? all[i - 1] : null, newer: i >= 0 && i < all.length - 1 ? all[i + 1] : null };
-}
-
-export async function listThemeSubmissions(themeId: string) {
-  const rows = await db
-    .select()
-    .from(gallerySubmissionsTable)
-    .where(and(eq(gallerySubmissionsTable.themeId, themeId), published))
-    .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt));
-  return rows.map(toCard);
-}
-
-export async function getPublishedSubmission(id: string) {
-  const [row] = await db
-    .select({ submission: gallerySubmissionsTable, theme: galleryThemesTable })
-    .from(gallerySubmissionsTable)
-    .innerJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
-    .where(and(eq(gallerySubmissionsTable.id, id), published))
-    .limit(1);
-  if (!row) return null;
-  const { submission: s, theme } = row;
-  return {
-    theme,
-    submission: {
-      id: s.id,
-      userId: s.userId,
-      title: s.title,
-      description: s.description,
-      tools: s.tools,
-      tags: s.tags,
-      creatorName: s.creatorName,
-      featured: s.featured,
-      publishedAt: s.publishedAt,
-      imageUrls: s.imageKeys.map(publicUrl),
-      modelUrl: s.modelKey ? publicUrl(s.modelKey) : null,
-      modelFormat: s.modelKey ? modelFormatOf(s.modelKey) : null,
-    },
-  };
-}
-
-/** Other published work by the same member, across all months. */
-export async function listMoreByCreator(userId: string, excludeId: string) {
-  const rows = await db
-    .select({ submission: gallerySubmissionsTable, themeSlug: galleryThemesTable.slug })
-    .from(gallerySubmissionsTable)
-    .innerJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
-    .where(and(eq(gallerySubmissionsTable.userId, userId), published, ne(gallerySubmissionsTable.id, excludeId)))
-    .orderBy(desc(gallerySubmissionsTable.publishedAt))
-    .limit(4);
-  return rows.map((r) => ({ ...toCard(r.submission), themeSlug: r.themeSlug }));
-}
-
-export async function listOpenThemes() {
-  return db
-    .select()
-    .from(galleryThemesTable)
-    .where(eq(galleryThemesTable.submissionsOpen, true))
-    .orderBy(desc(galleryThemesTable.monthKey));
-}
 
 ================
 File: scripts/seed.ts
@@ -10286,6 +10556,111 @@ export default function ChallengeDrawing({ title, slug, material, drawingUrl }: 
 }
 
 ================
+File: app/components/challenges/LeaderboardTable.tsx
+================
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import type { LeaderboardEntry, LeaderboardPeriod } from "@/lib/challenges/leaderboard";
+
+export default function LeaderboardTable({
+  slug,
+  initialEntries,
+}: {
+  slug: string;
+  initialEntries: LeaderboardEntry[];
+}) {
+  const [period, setPeriod] = useState<LeaderboardPeriod>("all");
+  const [entries, setEntries] = useState(initialEntries);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (period === "all") setEntries(initialEntries);
+  }, [initialEntries, period]);
+
+  async function choose(next: LeaderboardPeriod) {
+    if (next === period) return;
+    setPeriod(next);
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/challenges/${slug}/leaderboard?period=${next}`);
+      if (res.ok) setEntries((await res.json()).entries);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-semibold tracking-tight">Leaderboard</h2>
+        <div className="flex rounded-full bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800">
+          {(["all", "month"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => choose(value)}
+              className={`rounded-full px-3 py-1.5 transition ${
+                period === value
+                  ? "bg-orange-500 text-white"
+                  : "text-slate-600 hover:text-orange-500 dark:text-slate-300"
+              }`}
+            >
+              {value === "all" ? "All time" : "This month"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {entries.length === 0 ? (
+        <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          No verified times yet. Be the first on the board.
+        </p>
+      ) : (
+        <ol className={`divide-y divide-slate-100 dark:divide-slate-800 ${loading ? "opacity-50" : ""}`}>
+          {entries.map((entry) => {
+            const userId = entry.participantKey.startsWith("u:")
+              ? entry.participantKey.slice(2)
+              : null;
+            return (
+              <li key={entry.attemptId} className="flex items-center gap-4 py-3">
+                <span className="w-8 text-center font-mono text-sm font-bold text-orange-500">
+                  {entry.rank}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">
+                    {userId ? (
+                      <Link href={`/creators/${userId}`} className="hover:text-orange-500">
+                        {entry.displayName}
+                      </Link>
+                    ) : entry.displayName}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{entry.massErrorPct.toFixed(2)}% off target</span>
+                    {entry.isGuest && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold dark:bg-slate-800">
+                        Guest
+                      </span>
+                    )}
+                    {entry.reviewed && (
+                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                        Reviewed
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <span className="font-mono text-sm font-bold tabular-nums">{entry.formattedTime}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+================
 File: app/components/gallery/SubmitForm.tsx
 ================
 "use client";
@@ -10478,64 +10853,127 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
 }
 
 ================
-File: app/components/LandingComponents.tsx
+File: app/components/Footer.tsx
 ================
-import { Float } from "@react-three/drei";
-import { useGLTF } from "@react-three/drei";
+"use client";
 
-export function HeroModel() {
-  const { scene } = useGLTF(
-    "https://res.cloudinary.com/lvqrokyg/image/upload/v1795421763/Juicer_Part.glb",
-  );
+import Image from "next/image";
+import { useSyncExternalStore } from "react";
+const subscribe = () => () => {};
+const getClientYear = () => new Date().getFullYear();
+const getServerYear = () => 2026;
+export default function Footer() {
+  const year = useSyncExternalStore(subscribe, getClientYear, getServerYear);
+  return (
+    <footer className="px-6 py-8">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-sm text-slate-500 sm:flex-row">
+        <Image
+          src="/axion-logo.svg"
+          alt="Axion Labs"
+          width={36}
+          height={36}
+          className="h-9 w-9 object-contain"
+        />
 
-  return <primitive object={scene} scale={10} position={[0, 0.5, 0]} />;
-}
-export function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">
-      <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-      {children}
-    </span>
+        <p>© {year} Axion Labs. All rights reserved.</p>
+
+        <p>Built for curious minds</p>
+      </div>
+    </footer>
   );
 }
-export function ServiceCard({
-  number,
-  title,
-  description,
-  features,
-}: {
-  number: string;
-  title: string;
-  description: string;
-  features: string[];
-}) {
+
+================
+File: app/components/Hero.tsx
+================
+"use client";
+
+import { OrbitControls } from "@react-three/drei";
+import { Canvas } from "@react-three/fiber";
+import { Suspense } from "react";
+import { HeroModel } from "./LandingComponents";
+
+export default function Hero() {
   return (
-    <article className="group flex flex-col rounded-2xl bg-white p-8 transition duration-300 hover:-translate-y-1 dark:bg-slate-900">
-      <div className="mb-12 flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-400">{number}</span>
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-500 transition group-hover:bg-orange-500 group-hover:text-white dark:bg-orange-500/10">
-          ↗
-        </span>
+    <section className="relative mx-auto grid min-h-170 max-w-7xl items-center gap-8 px-6 py-16 lg:grid-cols-2 lg:py-10">
+      <div className="relative z-10">
+        <h1 className="max-w-2xl text-5xl font-semibold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+          Axion Labs
+          <span className="block text-4xl max-w-2xl text-orange-500">
+            Turning ideas into things that work
+          </span>
+        </h1>
+
+        <p className="mt-7 max-w-lg text-base leading-8 text-slate-600 dark:text-slate-400">
+          Discover 3D printable models, explore engineering projects, and get
+          the design support you need to bring your ideas to life
+        </p>
+
+        <div className="mt-9 flex flex-wrap items-center gap-4">
+          <a
+            href="#models"
+            className="rounded-full bg-orange-500 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+          >
+            Explore the marketplace ↗
+          </a>
+
+          <a
+            href="#services"
+            className="rounded-full px-7 py-3.5 text-sm font-semibold text-slate-700 transition hover:text-orange-500 dark:text-slate-300"
+          >
+            Our services
+          </a>
+        </div>
+
+        <div className="mt-14 flex flex-wrap gap-10">
+          <div>
+            <p className="text-2xl font-semibold">3D</p>
+            <p className="mt-1 text-xs text-slate-500">Printable models</p>
+          </div>
+          <div>
+            <p className="text-2xl font-semibold">PCB</p>
+            <p className="mt-1 text-xs text-slate-500">Circuit boards</p>
+          </div>
+          <div>
+            <p className="text-2xl font-semibold">CAD</p>
+            <p className="mt-1 text-xs text-slate-500">Design support</p>
+          </div>
+        </div>
       </div>
 
-      <h3 className="text-2xl font-semibold tracking-tight">{title}</h3>
+      {/* Floating 3D model */}
+      <div className="relative h-110 w-full lg:h-145">
+        <div className="pointer-events-none absolute inset-[10%] rounded-full bg-orange-500/10 blur-[100px]" />
 
-      <p className="mb-8 mt-3 leading-7 text-slate-600 dark:text-slate-400">
-        {description}
-      </p>
+        <Canvas
+          camera={{ position: [0, 0, 5], fov: 45 }}
+          dpr={[1, 2]}
+          gl={{ alpha: true, antialias: true }}
+        >
+          <ambientLight intensity={1.2} />
 
-      <ul className="mt-auto space-y-3">
-        {features.map((feature) => (
-          <li
-            key={feature}
-            className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-400"
-          >
-            <span className="text-orange-500">✓</span>
-            {feature}
-          </li>
-        ))}
-      </ul>
-    </article>
+          <directionalLight position={[4, 5, 3]} intensity={2} />
+
+          <pointLight position={[-4, -2, -3]} intensity={1.5} color="#f97316" />
+
+          <Suspense fallback={null}>
+            <HeroModel />
+          </Suspense>
+
+          <OrbitControls
+            enablePan={false}
+            enableZoom={false}
+            enableRotate
+            autoRotate
+            autoRotateSpeed={0.7}
+            minDistance={3}
+            maxDistance={8}
+            enableDamping
+            dampingFactor={0.05}
+          />
+        </Canvas>
+      </div>
+    </section>
   );
 }
 
@@ -10584,6 +11022,191 @@ export default function MarketplaceSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+================
+File: app/gallery/[themeSlug]/[id]/page.tsx
+================
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import Headers from "@/app/components/Headers";
+import SubmissionCard from "@/app/components/gallery/SubmissionCard";
+import CommentsSection from "@/app/components/gallery/CommentsSection";
+import LikeButton from "@/app/components/gallery/LikeButton";
+import SubmissionViewer from "@/app/components/gallery/SubmissionViewer";
+import { getCaller } from "@/lib/gallery/admin";
+import { isUuid, monthLabel } from "@/lib/gallery/keys";
+import {
+  getPublishedSubmission,
+  getSubmissionEngagement,
+  listMoreByCreator,
+} from "@/lib/gallery/queries";
+
+async function SubmissionContent({
+  params,
+}: {
+  params: Promise<{ themeSlug: string; id: string }>;
+}) {
+  const { themeSlug, id } = await params;
+  if (!isUuid(id)) notFound();
+  const found = await getPublishedSubmission(id);
+  if (!found || found.theme.slug !== themeSlug) notFound();
+  const { submission: s, theme } = found;
+  const caller = await getCaller();
+  const [more, engagement] = await Promise.all([
+    s.userId ? listMoreByCreator(s.userId, s.id) : Promise.resolve([]),
+    getSubmissionEngagement(s.id, caller.userId),
+  ]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
+      <Link
+        href={`/gallery/${theme.slug}`}
+        className="text-sm font-semibold text-slate-500 hover:text-orange-500 dark:text-slate-400"
+      >
+        ← {monthLabel(theme.monthKey)} · {theme.title}
+      </Link>
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
+        <SubmissionViewer
+          title={s.title}
+          imageUrls={s.imageUrls}
+          modelUrl={s.modelUrl}
+          modelFormat={s.modelFormat as "stl" | "glb" | null}
+        />
+
+        <aside className="h-fit rounded-3xl bg-white p-6 shadow-sm sm:p-7 dark:bg-slate-900">
+          {s.featured && (
+            <span className="mb-3 inline-flex rounded-full bg-orange-500 px-3 py-1 text-[11px] font-bold text-white">
+              Featured
+            </span>
+          )}
+          <h1 className="text-2xl font-bold tracking-tight">{s.title}</h1>
+
+          <div className="mt-4 flex items-center gap-3">
+            <span
+              className="grid h-10 w-10 place-items-center rounded-full bg-orange-500/10 text-sm font-bold text-orange-500"
+              aria-hidden="true"
+            >
+              {s.creatorName.charAt(0).toUpperCase()}
+            </span>
+            <div>
+              {s.userId ? (
+                <Link href={`/creators/${s.userId}`} className="text-sm font-semibold hover:text-orange-500">
+                  {s.creatorName}
+                </Link>
+              ) : (
+                <p className="text-sm font-semibold">{s.creatorName}</p>
+              )}
+              {s.publishedAt && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Published{" "}
+                  {new Intl.DateTimeFormat("en-GB", {
+                    dateStyle: "medium",
+                    timeZone: "UTC",
+                  }).format(s.publishedAt)}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            {s.description}
+          </p>
+
+          <dl className="mt-6 space-y-3 text-sm">
+            {s.tools && (
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Made with
+                </dt>
+                <dd className="mt-0.5 font-medium">{s.tools}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                Theme
+              </dt>
+              <dd className="mt-0.5 font-medium">
+                <Link
+                  href={`/gallery/${theme.slug}`}
+                  className="hover:text-orange-500"
+                >
+                  {theme.title} · {monthLabel(theme.monthKey)}
+                </Link>
+              </dd>
+            </div>
+          </dl>
+
+          {s.tags.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {s.tags.map((tag) => (
+                <li
+                  key={tag}
+                  className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800"
+                >
+                  #{tag}
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      </div>
+
+      <div className="mt-8">
+        <LikeButton
+          submissionId={s.id}
+          initialCount={engagement.likeCount}
+          initialLiked={engagement.likedByViewer}
+          signedIn={Boolean(caller.userId)}
+        />
+      </div>
+
+      <CommentsSection
+        submissionId={s.id}
+        initialComments={engagement.comments}
+        viewerUserId={caller.userId}
+        viewerIsAdmin={caller.isAdmin}
+      />
+
+      {more.length > 0 && (
+        <section className="mt-16">
+          <h2 className="text-lg font-semibold tracking-tight">
+            More from {s.creatorName}
+          </h2>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {more.map((m) => (
+              <SubmissionCard key={m.id} {...m} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default function SubmissionPage({
+  params,
+}: {
+  params: Promise<{ themeSlug: string; id: string }>;
+}) {
+  return (
+    <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <Suspense fallback={null}>
+        <Headers />
+      </Suspense>
+      <Suspense
+        fallback={
+          <div className="mx-auto h-96 max-w-7xl animate-pulse px-6 pt-12">
+            <div className="h-full rounded-3xl bg-white dark:bg-slate-900" />
+          </div>
+        }
+      >
+        <SubmissionContent params={params} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -10761,6 +11384,188 @@ export async function getCaller() {
   const role = userId && email ? await getStaffRole(userId, email) : null;
   const isAdmin = !!role && canAccessAdmin({ userId: userId!, email, name, role }, "content");
   return { userId, name, role, isAdmin };
+}
+
+================
+File: lib/gallery/queries.ts
+================
+import "server-only";
+import { and, asc, count, desc, eq, ne } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  galleryCommentsTable,
+  galleryLikesTable,
+  galleryThemesTable,
+  gallerySubmissionsTable,
+} from "@/db/schema";
+import { modelFormatOf, publicUrl } from "./keys";
+
+type SubmissionRow = typeof gallerySubmissionsTable.$inferSelect;
+
+export type SubmissionCardData = {
+  id: string;
+  title: string;
+  creatorName: string;
+  coverUrl: string;
+  hasModel: boolean;
+  featured: boolean;
+};
+
+export const toCard = (row: SubmissionRow): SubmissionCardData => ({
+  id: row.id,
+  title: row.title,
+  creatorName: row.creatorName,
+  coverUrl: publicUrl(row.imageKeys[0]),
+  hasModel: !!row.modelKey,
+  featured: row.featured,
+});
+
+const published = eq(gallerySubmissionsTable.status, "published");
+
+/** Newest month first. Includes per-theme counts and up to four cover images. */
+export async function listThemesWithPreview() {
+  const [themes, subs] = await Promise.all([
+    db.select().from(galleryThemesTable).orderBy(desc(galleryThemesTable.monthKey)),
+    db
+      .select({
+        themeId: gallerySubmissionsTable.themeId,
+        imageKeys: gallerySubmissionsTable.imageKeys,
+      })
+      .from(gallerySubmissionsTable)
+      .where(published)
+      .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt)),
+  ]);
+
+  return themes.map((theme) => {
+    const mine = subs.filter((s) => s.themeId === theme.id);
+    return {
+      ...theme,
+      count: mine.length,
+      thumbnailUrl: theme.thumbnailKey ? publicUrl(theme.thumbnailKey) : null,
+      covers: mine.slice(0, 4).map((s) => publicUrl(s.imageKeys[0])),
+    };
+  });
+}
+
+export async function getThemeBySlug(slug: string) {
+  const [theme] = await db
+    .select()
+    .from(galleryThemesTable)
+    .where(eq(galleryThemesTable.slug, slug))
+    .limit(1);
+  return theme ?? null;
+}
+
+/** Previous (older) and next (newer) month relative to the given theme. */
+export async function getAdjacentThemes(monthKey: string) {
+  const all = await db
+    .select({
+      slug: galleryThemesTable.slug,
+      title: galleryThemesTable.title,
+      monthKey: galleryThemesTable.monthKey,
+    })
+    .from(galleryThemesTable)
+    .orderBy(asc(galleryThemesTable.monthKey));
+  const i = all.findIndex((t) => t.monthKey === monthKey);
+  return { older: i > 0 ? all[i - 1] : null, newer: i >= 0 && i < all.length - 1 ? all[i + 1] : null };
+}
+
+export async function listThemeSubmissions(themeId: string) {
+  const rows = await db
+    .select()
+    .from(gallerySubmissionsTable)
+    .where(and(eq(gallerySubmissionsTable.themeId, themeId), published))
+    .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt));
+  return rows.map(toCard);
+}
+
+export async function getPublishedSubmission(id: string) {
+  const [row] = await db
+    .select({ submission: gallerySubmissionsTable, theme: galleryThemesTable })
+    .from(gallerySubmissionsTable)
+    .innerJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
+    .where(and(eq(gallerySubmissionsTable.id, id), published))
+    .limit(1);
+  if (!row) return null;
+  const { submission: s, theme } = row;
+  return {
+    theme,
+    submission: {
+      id: s.id,
+      userId: s.userId,
+      title: s.title,
+      description: s.description,
+      tools: s.tools,
+      tags: s.tags,
+      creatorName: s.creatorName,
+      featured: s.featured,
+      publishedAt: s.publishedAt,
+      imageUrls: s.imageKeys.map(publicUrl),
+      modelUrl: s.modelKey ? publicUrl(s.modelKey) : null,
+      modelFormat: s.modelKey ? modelFormatOf(s.modelKey) : null,
+    },
+  };
+}
+
+/** Other published work by the same member, across all months. */
+export async function listMoreByCreator(userId: string, excludeId: string) {
+  const rows = await db
+    .select({ submission: gallerySubmissionsTable, themeSlug: galleryThemesTable.slug })
+    .from(gallerySubmissionsTable)
+    .innerJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
+    .where(and(eq(gallerySubmissionsTable.userId, userId), published, ne(gallerySubmissionsTable.id, excludeId)))
+    .orderBy(desc(gallerySubmissionsTable.publishedAt))
+    .limit(4);
+  return rows.map((r) => ({ ...toCard(r.submission), themeSlug: r.themeSlug }));
+}
+
+export async function listOpenThemes() {
+  return db
+    .select()
+    .from(galleryThemesTable)
+    .where(eq(galleryThemesTable.submissionsOpen, true))
+    .orderBy(desc(galleryThemesTable.monthKey));
+}
+
+export async function getSubmissionEngagement(
+  submissionId: string,
+  viewerUserId: string | null,
+) {
+  const [[{ likeCount }], viewerLike, comments] = await Promise.all([
+    db
+      .select({ likeCount: count() })
+      .from(galleryLikesTable)
+      .where(eq(galleryLikesTable.submissionId, submissionId)),
+    viewerUserId
+      ? db
+          .select({ submissionId: galleryLikesTable.submissionId })
+          .from(galleryLikesTable)
+          .where(
+            and(
+              eq(galleryLikesTable.submissionId, submissionId),
+              eq(galleryLikesTable.userId, viewerUserId),
+            ),
+          )
+          .limit(1)
+      : Promise.resolve([]),
+    db
+      .select()
+      .from(galleryCommentsTable)
+      .where(eq(galleryCommentsTable.submissionId, submissionId))
+      .orderBy(asc(galleryCommentsTable.createdAt)),
+  ]);
+
+  return {
+    likeCount,
+    likedByViewer: viewerLike.length > 0,
+    comments: comments.map((comment) => ({
+      id: comment.id,
+      userId: comment.userId,
+      authorName: comment.authorName,
+      body: comment.body,
+      createdAt: comment.createdAt.toISOString(),
+    })),
+  };
 }
 
 ================
@@ -11367,162 +12172,6 @@ export async function DELETE(_request: Request, context: Params) {
 }
 
 ================
-File: app/challenges/page.tsx
-================
-import Link from "next/link";
-import { Suspense } from "react";
-import { connection } from "next/server";
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { challengesTable } from "@/db/schema";
-import Headers from "@/app/components/Headers";
-import { getGlobalLeaderboard } from "@/lib/challenges/queries";
-import { formatElapsed } from "@/lib/challenges/leaderboard";
-
-export const metadata = {
-  title: "Modelling Challenges | Axion Labs",
-  description:
-    "Model a part to a target mass as fast as you can and climb the leaderboard.",
-};
-
-const difficultyStyle: Record<string, string> = {
-  beginner: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  intermediate: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  advanced: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-};
-
-async function ChallengeList() {
-  await connection();
-
-  const [challenges, global] = await Promise.all([
-    db
-      .select()
-      .from(challengesTable)
-      .where(eq(challengesTable.isActive, true))
-      .orderBy(asc(challengesTable.createdAt)),
-    getGlobalLeaderboard("all"),
-  ]);
-
-  return (
-    <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_360px]">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {challenges.length === 0 && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            No challenges are live yet. Check back soon.
-          </p>
-        )}
-        {challenges.map((c) => (
-          <Link
-            key={c.id}
-            href={`/challenges/${c.slug}`}
-            className="group rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
-          >
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold capitalize ${difficultyStyle[c.difficulty] ?? difficultyStyle.beginner}`}
-            >
-              {c.difficulty}
-            </span>
-            <h2 className="mt-4 text-lg font-semibold tracking-tight group-hover:text-orange-500">
-              {c.title}
-            </h2>
-            <p className="mt-2 line-clamp-3 text-sm text-slate-500 dark:text-slate-400">
-              {c.description}
-            </p>
-            <p className="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {c.material} ·{" "}
-              {c.randomiseTarget
-                ? "random target"
-                : `${Number(c.targetMassG)} g`}{" "}
-              · ±{Number(c.tolerancePct)}%
-            </p>
-          </Link>
-        ))}
-      </div>
-
-      <aside className="h-fit rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
-        <h2 className="font-semibold tracking-tight">Overall standings</h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Points from every challenge: 100 for 1st, 80 for 2nd, 65 for 3rd, and
-          so on.
-        </p>
-        {global.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-            No results yet.
-          </p>
-        ) : (
-          <ol className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
-            {global.slice(0, 10).map((entry) => (
-              <li
-                key={entry.participantKey}
-                className="flex items-center gap-3 py-2.5"
-              >
-                <span className="w-7 text-center font-mono text-sm font-bold text-orange-500">
-                  {entry.rank}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                  {entry.displayName}
-                  {entry.isGuest && (
-                    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800">
-                      Guest
-                    </span>
-                  )}
-                </span>
-                <span className="text-right text-sm font-bold tabular-nums">
-                  {entry.points} pts
-                  <span className="block font-mono text-[10px] font-normal text-slate-500">
-                    {formatElapsed(entry.totalElapsedMs)} total
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-function ListLoading() {
-  return (
-    <div className="mt-12 grid animate-pulse gap-8 lg:grid-cols-[1fr_360px]">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className="h-44 rounded-3xl bg-white dark:bg-slate-900"
-          />
-        ))}
-      </div>
-      <div className="h-80 rounded-3xl bg-white dark:bg-slate-900" />
-    </div>
-  );
-}
-
-export default function ChallengesPage() {
-  return (
-    <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Suspense fallback={null}>
-        <Headers />
-      </Suspense>
-      <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Modelling challenges
-        </h1>
-        <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
-          Model a part to a target mass as fast as you can. Your screen is
-          recorded and timed by our server, and the fastest verified times top
-          the leaderboard. Sign in to compete and record your times on the
-          leaderboard.
-        </p>
-        <Suspense fallback={<ListLoading />}>
-          <ChallengeList />
-        </Suspense>
-      </div>
-    </main>
-  );
-}
-
-================
 File: app/components/account/AccountDashboard.tsx
 ================
 "use client";
@@ -11702,6 +12351,70 @@ export default function AccountDashboard({
         </section>
       </div>
     </main>
+  );
+}
+
+================
+File: app/components/LandingComponents.tsx
+================
+"use client";
+
+import { Float } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
+
+export function HeroModel() {
+  const { scene } = useGLTF(
+    "https://res.cloudinary.com/lvqrokyg/image/upload/v1795421763/Juicer_Part.glb",
+  );
+
+  return <primitive object={scene} scale={10} position={[0, 0.5, 0]} />;
+}
+export function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">
+      <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+      {children}
+    </span>
+  );
+}
+export function ServiceCard({
+  number,
+  title,
+  description,
+  features,
+}: {
+  number: string;
+  title: string;
+  description: string;
+  features: string[];
+}) {
+  return (
+    <article className="group flex flex-col rounded-2xl bg-white p-8 transition duration-300 hover:-translate-y-1 dark:bg-slate-900">
+      <div className="mb-12 flex items-center justify-between">
+        <span className="text-sm font-medium text-slate-400">{number}</span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-500 transition group-hover:bg-orange-500 group-hover:text-white dark:bg-orange-500/10">
+          ↗
+        </span>
+      </div>
+
+      <h3 className="text-2xl font-semibold tracking-tight">{title}</h3>
+
+      <p className="mb-8 mt-3 leading-7 text-slate-600 dark:text-slate-400">
+        {description}
+      </p>
+
+      <ul className="mt-auto space-y-3">
+        {features.map((feature) => (
+          <li
+            key={feature}
+            className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-400"
+          >
+            <span className="text-orange-500">✓</span>
+            {feature}
+          </li>
+        ))}
+      </ul>
+    </article>
   );
 }
 
@@ -12631,6 +13344,171 @@ export default function ChallengePage({
       >
         <ChallengeContent params={params} />
       </Suspense>
+    </main>
+  );
+}
+
+================
+File: app/challenges/page.tsx
+================
+import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { challengesTable } from "@/db/schema";
+import Headers from "@/app/components/Headers";
+import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import { formatElapsed } from "@/lib/challenges/leaderboard";
+
+export const metadata = {
+  title: "Modelling Challenges | Axion Labs",
+  description:
+    "Model a part to a target mass as fast as you can and climb the leaderboard.",
+};
+
+const difficultyStyle: Record<string, string> = {
+  beginner: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  intermediate: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  advanced: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+};
+
+async function ChallengeList() {
+  await connection();
+
+  const [challenges, global] = await Promise.all([
+    db
+      .select()
+      .from(challengesTable)
+      .where(eq(challengesTable.isActive, true))
+      .orderBy(asc(challengesTable.createdAt)),
+    getGlobalLeaderboard("all"),
+  ]);
+
+  return (
+    <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-5 sm:grid-cols-2">
+        {challenges.length === 0 && (
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            No challenges are live yet. Check back soon.
+          </p>
+        )}
+        {challenges.map((c) => (
+          <Link
+            key={c.id}
+            href={`/challenges/${c.slug}`}
+            className="group rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
+          >
+            <span
+              className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold capitalize ${difficultyStyle[c.difficulty] ?? difficultyStyle.beginner}`}
+            >
+              {c.difficulty}
+            </span>
+            <h2 className="mt-4 text-lg font-semibold tracking-tight group-hover:text-orange-500">
+              {c.title}
+            </h2>
+            <p className="mt-2 line-clamp-3 text-sm text-slate-500 dark:text-slate-400">
+              {c.description}
+            </p>
+            <p className="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {c.material} ·{" "}
+              {c.randomiseTarget
+                ? "random target"
+                : `${Number(c.targetMassG)} g`}{" "}
+              · ±{Number(c.tolerancePct)}%
+            </p>
+          </Link>
+        ))}
+      </div>
+
+      <aside className="h-fit rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
+        <h2 className="font-semibold tracking-tight">Overall standings</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Points from every challenge: 100 for 1st, 80 for 2nd, 65 for 3rd, and
+          so on.
+        </p>
+        {global.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            No results yet.
+          </p>
+        ) : (
+          <ol className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+            {global.slice(0, 10).map((entry) => {
+              const userId = entry.participantKey.startsWith("u:")
+                ? entry.participantKey.slice(2)
+                : null;
+              return (
+                <li
+                  key={entry.participantKey}
+                  className="flex items-center gap-3 py-2.5"
+                >
+                  <span className="w-7 text-center font-mono text-sm font-bold text-orange-500">
+                    {entry.rank}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                    {userId ? (
+                      <Link href={`/creators/${userId}`} className="hover:text-orange-500">
+                        {entry.displayName}
+                      </Link>
+                    ) : entry.displayName}
+                    {entry.isGuest && (
+                      <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800">
+                        Guest
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-right text-sm font-bold tabular-nums">
+                    {entry.points} pts
+                    <span className="block font-mono text-[10px] font-normal text-slate-500">
+                      {formatElapsed(entry.totalElapsedMs)} total
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function ListLoading() {
+  return (
+    <div className="mt-12 grid animate-pulse gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-5 sm:grid-cols-2">
+        {[1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className="h-44 rounded-3xl bg-white dark:bg-slate-900"
+          />
+        ))}
+      </div>
+      <div className="h-80 rounded-3xl bg-white dark:bg-slate-900" />
+    </div>
+  );
+}
+
+export default function ChallengesPage() {
+  return (
+    <main className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <Suspense fallback={null}>
+        <Headers />
+      </Suspense>
+      <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          Modelling challenges
+        </h1>
+        <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
+          Model a part to a target mass as fast as you can. Your screen is
+          recorded and timed by our server, and the fastest verified times top
+          the leaderboard. Sign in to compete and record your times on the
+          leaderboard.
+        </p>
+        <Suspense fallback={<ListLoading />}>
+          <ChallengeList />
+        </Suspense>
+      </div>
     </main>
   );
 }
@@ -13974,45 +14852,170 @@ export default function ModelSidebar({
 }
 
 ================
-File: app/page.tsx
+File: app/components/TeamSection.tsx
 ================
 "use client";
 
-import { Suspense } from "react";
-import Headers from "./components/Headers";
-import MarketplaceSection from "./components/MarketplaceSection";
-import ServicesSection from "./components/ServicesSection";
-import Footer from "./components/Footer";
-import CTA from "./components/CTA";
-import Hero from "./components/Hero";
-import CommunitySection from "./components/CommunitySection";
-import TeamSection from "./components/TeamSection";
+import { useState } from "react";
+import Image from "next/image";
+import { UserRound } from "lucide-react";
+import { SectionLabel } from "./LandingComponents";
 
-export default function Home() {
+type TeamMember = {
+  id: string;
+  name: string;
+  role: string;
+  image?: string;
+  accent: string;
+  shortBio: string;
+  fullBio: string;
+  focus: string[];
+};
+
+const TEAM: TeamMember[] = [
+  {
+    id: "cofounder-1",
+    name: "Benjamin Gambo Yahaya",
+    role: "Co-Founder",
+    image: "/team/benjamin.jpeg",
+    accent: "from-orange-500 to-amber-500",
+    shortBio: "Leads engineering vision, hardware prototyping, and strategic partnerships at Axion Labs.",
+    fullBio: "About Me: Oversees mechanical design standards, 3D printing workflows, and long-term technical direction to make hardware prototyping accessible.",
+    focus: ["Mechanical Design", "Hardware Strategy", "Partnerships"],
+  },
+  {
+    id: "cofounder-2",
+    name: "Jehoshaphat Urom Ogbonnia",
+    role: "Co-Founder",
+    image: "/team/jehoshaphat.jpeg",
+    accent: "from-slate-700 to-slate-900",
+    shortBio: "Drives operations, electronics/PCB direction, and community growth across the platform.",
+    fullBio: "About Me: Focuses on PCB and circuit design services, fulfillment operations, and building a thriving community of engineers and makers.",
+    focus: ["PCB & Circuits", "Operations", "Community"],
+  },
+  {
+    id: "product-manager",
+    name: "Dora Dadah",
+    role: "Product Manager",
+    accent: "from-emerald-500 to-teal-600",
+    shortBio: "Shapes the product roadmap, user experience, and feature delivery from concept to launch.",
+    fullBio: "About Me: Bridges user research, design, and engineering to ensure the store, modelling challenges, and community gallery solve real maker problems.",
+    focus: ["Product Strategy", "User Research", "Roadmapping"],
+  },
+  {
+    id: "software-developer",
+    name: "Ahmed Sani Galadima",
+    role: "Software Developer",
+    accent: "from-indigo-500 to-blue-600",
+    shortBio: "Architects and builds the Axion Labs web platform, 3D viewers, payments, and cloud infrastructure.",
+    fullBio: "About Me: Full-stack engineer responsible for the Next.js application, Three.js 3D inspection tools, Drizzle/Postgres backend, Cloudflare R2 media pipelines, and admin console.",
+    focus: ["Next.js & TypeScript", "3D Web (Three.js)", "Backend & Cloud"],
+  },
+];
+
+export default function TeamSection() {
+  const [selected, setSelected] = useState<TeamMember | null>(null);
+
   return (
-    <main className="min-h-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Navigation */}
-      <Suspense fallback={null}>
-        <Headers />
-      </Suspense>
+    <section id="about" className="mx-auto max-w-7xl px-6 py-24">
+      <div className="max-w-2xl">
+        <SectionLabel>About us</SectionLabel>
+        <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+          Meet the team behind{" "}
+          <span className="text-orange-500">Axion Engineering Labs</span>
+        </h2>
+        <p className="mt-5 leading-8 text-slate-600 dark:text-slate-400">
+          We are a four-person team of builders, engineers, and product thinkers
+          turning digital designs into real-world hardware.
+        </p>
+      </div>
 
-      {/* Hero */}
-      <Hero />
+      <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {TEAM.map((member) => (
+          <article
+            key={member.id}
+            className="flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div
+              role="img"
+              aria-label={`${member.name} profile photo`}
+              className={`relative grid h-20 w-20 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br ${member.accent} text-white shadow-sm`}
+            >
+              {member.image ? (
+                <Image src={member.image} alt={member.name} fill sizes="80px" className="object-cover" />
+              ) : (
+                <UserRound size={34} strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </div>
 
-      {/* Marketplace */}
-      <MarketplaceSection />
+            <p className="mt-5 text-xs font-bold uppercase tracking-wider text-orange-500">{member.role}</p>
+            <h3 className="mt-1 text-lg font-semibold tracking-tight">{member.name}</h3>
+            <p className="mt-3 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-400">{member.shortBio}</p>
+            <button
+              type="button"
+              onClick={() => setSelected(member)}
+              className="mt-6 w-fit text-sm font-semibold text-orange-500 transition hover:text-orange-600"
+            >
+              More info →
+            </button>
+          </article>
+        ))}
+      </div>
 
-      <CommunitySection />
+      {selected && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="member-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl sm:p-8 dark:bg-slate-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div
+                  role="img"
+                  aria-label={`${selected.name} profile photo`}
+                  className={`relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br ${selected.accent} text-white`}
+                >
+                  {selected.image ? (
+                    <Image src={selected.image} alt={selected.name} fill sizes="64px" className="object-cover" />
+                  ) : (
+                    <UserRound size={28} strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-orange-500">{selected.role}</p>
+                  <h3 id="member-modal-title" className="text-xl font-semibold">{selected.name}</h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:hover:text-white"
+              >
+                Close
+              </button>
+            </div>
 
-      {/* Services */}
-      <ServicesSection />
-      <TeamSection />
-      {/* CTA */}
-      <CTA />
-
-      {/* Footer */}
-      <Footer />
-    </main>
+            <p className="mt-6 text-sm leading-7 text-slate-600 dark:text-slate-300">{selected.fullBio}</p>
+            <div className="mt-6">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Focus areas</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {selected.focus.map((item) => (
+                  <li key={item} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -14419,6 +15422,64 @@ export default function StorePage({ products }: { products: StoreProduct[] }) {
 }
 
 ================
+File: app/page.tsx
+================
+import { Suspense } from "react";
+import Headers from "./components/Headers";
+import MarketplaceSection from "./components/MarketplaceSection";
+import ServicesSection from "./components/ServicesSection";
+import Footer from "./components/Footer";
+import CTA from "./components/CTA";
+import Hero from "./components/Hero";
+import CommunitySection from "./components/CommunitySection";
+import TeamSection from "./components/TeamSection";
+
+export default function Home() {
+  return (
+    <main className="min-h-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Navigation */}
+      <Suspense fallback={null}>
+        <Headers />
+      </Suspense>
+
+      {/* Hero */}
+      <Hero />
+
+      {/* Marketplace */}
+      <MarketplaceSection />
+
+      <Suspense
+        fallback={
+          <section id="community" className="bg-white px-6 py-24 dark:bg-slate-900/40">
+            <div className="mx-auto max-w-7xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">Build together</p>
+              <h2 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Community</h2>
+              <p className="mt-4 text-sm text-slate-500">Loading live community highlights…</p>
+              <div className="mt-10 grid gap-5 md:grid-cols-3">
+                {[0, 1, 2].map((item) => (
+                  <div key={item} className="h-64 animate-pulse rounded-3xl bg-slate-100 dark:bg-slate-950" />
+                ))}
+              </div>
+            </div>
+          </section>
+        }
+      >
+        <CommunitySection />
+      </Suspense>
+
+      {/* Services */}
+      <ServicesSection />
+      <TeamSection />
+      {/* CTA */}
+      <CTA />
+
+      {/* Footer */}
+      <Footer />
+    </main>
+  );
+}
+
+================
 File: db/schema.ts
 ================
 import { sql } from "drizzle-orm";
@@ -14733,6 +15794,49 @@ export const gallerySubmissionsTable = pgTable(
       table.status,
     ),
     userIdx: index("gallery_submissions_user_idx").on(table.userId),
+  }),
+);
+
+export const galleryLikesTable = pgTable(
+  "gallery_likes",
+  {
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => gallerySubmissionsTable.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userInNeonAuth.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.submissionId, table.userId] }),
+    userIdx: index("gallery_likes_user_idx").on(table.userId),
+  }),
+);
+
+export const galleryCommentsTable = pgTable(
+  "gallery_comments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => gallerySubmissionsTable.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => userInNeonAuth.id, {
+      onDelete: "set null",
+    }),
+    authorName: text("author_name").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    submissionIdx: index("gallery_comments_submission_idx").on(
+      table.submissionId,
+      table.createdAt,
+    ),
   }),
 );
 
