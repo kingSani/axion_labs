@@ -13,6 +13,7 @@ import {
 } from "@/db/schema";
 import { getAuth } from "@/lib/auth/server";
 import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import { getUserBadgeProfile } from "@/lib/badges/queries";
 import { publicUrl } from "@/lib/gallery/keys";
 import AccountDashboard from "@/app/components/account/AccountDashboard";
 import AccountSkeleton from "../components/account/AccountSkeleton";
@@ -25,7 +26,7 @@ async function AccountContent() {
 
   if (!user || !userId) redirect("/auth/signin?next=/account");
 
-  const [orderRows, attemptRows, submissionRows, globalBoard] =
+  const [orderRows, attemptRows, submissionRows, globalBoard, badgeProfile] =
     await Promise.all([
       db
         .select({
@@ -83,6 +84,7 @@ async function AccountContent() {
         .where(eq(gallerySubmissionsTable.userId, userId))
         .orderBy(desc(gallerySubmissionsTable.createdAt)),
       getGlobalLeaderboard("all"),
+      getUserBadgeProfile(userId),
     ]);
 
   const standing = globalBoard.find(
@@ -124,6 +126,7 @@ async function AccountContent() {
     challengesCompleted: standing?.challengesCompleted ?? 0,
     publishedSubmissions: submissions.filter((s) => s.status === "published")
       .length,
+    badgeProfile,
   };
 
   return (

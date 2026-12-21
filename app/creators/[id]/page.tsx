@@ -18,6 +18,8 @@ import { getGlobalLeaderboard } from "@/lib/challenges/queries";
 import { formatElapsed } from "@/lib/challenges/leaderboard";
 import { isUuid } from "@/lib/gallery/keys";
 import { getLikeCountsBySubmissionIds, toCard } from "@/lib/gallery/queries";
+import { getUserBadgeProfile } from "@/lib/badges/queries";
+import { BadgeGrid, LevelPill, LevelProgressCard } from "@/app/components/badges/BadgeShowcase";
 
 async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
   await connection();
@@ -31,7 +33,7 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
     .limit(1);
   if (!user) notFound();
 
-  const [submissions, attemptRows, globalBoard] = await Promise.all([
+  const [submissions, attemptRows, globalBoard, badgeProfile] = await Promise.all([
     db
       .select({ submission: gallerySubmissionsTable, themeSlug: galleryThemesTable.slug })
       .from(gallerySubmissionsTable)
@@ -68,6 +70,7 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
       )
       .orderBy(desc(attemptsTable.submittedAt)),
     getGlobalLeaderboard("all"),
+    getUserBadgeProfile(id),
   ]);
 
   const likesMap = await getLikeCountsBySubmissionIds(
@@ -83,11 +86,6 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
     .slice(0, 20);
   const standing = globalBoard.find((entry) => entry.participantKey === `u:${id}`);
   const name = user.name.trim() || "Community member";
-  const badges: string[] = [];
-  if (standing && standing.rank <= 10) badges.push(`Top ${standing.rank} Builder`);
-  if (submissions.some((row) => row.submission.featured)) badges.push("Featured Creator");
-  if (submissions.some((row) => Boolean(row.submission.modelKey))) badges.push("3D Maker");
-  if (attempts.some((attempt) => attempt.reviewStatus === "approved")) badges.push("Video Verified");
 
   return (
     <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
@@ -97,7 +95,10 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
             {name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{name}</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{name}</h1>
+              <LevelPill level={badgeProfile.level} />
+            </div>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {standing
                 ? `Global Rank #${standing.rank} · ${standing.points} pts · ${standing.challengesCompleted} challenge${standing.challengesCompleted === 1 ? "" : "s"}`
@@ -105,11 +106,15 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
               {" · "}
               {submissions.length} published design{submissions.length === 1 ? "" : "s"}
             </p>
-            {badges.length > 0 && (
+            {badgeProfile.unlockedBadges.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {badges.map((badge) => (
-                  <span key={badge} className="rounded-full bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-600 dark:text-orange-400">
-                    {badge}
+                {badgeProfile.unlockedBadges.slice(0, 6).map((badge) => (
+                  <span
+                    key={badge.id}
+                    title={badge.description}
+                    className="rounded-full bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-600 dark:text-orange-400"
+                  >
+                    {badge.name}
                   </span>
                 ))}
               </div>
@@ -117,6 +122,14 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </div>
       </div>
+
+      <section className="mt-8 space-y-5">
+        <LevelProgressCard profile={badgeProfile} />
+        <div className="rounded-3xl bg-white p-5 shadow-sm sm:p-6 dark:bg-slate-900">
+          <h2 className="mb-4 text-lg font-semibold tracking-tight">Earned badges</h2>
+          <BadgeGrid unlockedBadges={badgeProfile.unlockedBadges} />
+        </div>
+      </section>
 
       <section className="mt-10">
         <h2 className="text-xl font-semibold tracking-tight">Published designs</h2>

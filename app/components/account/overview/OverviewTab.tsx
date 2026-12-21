@@ -14,6 +14,7 @@ import Panel from "../shared/Panel";
 import StatCard from "../shared/StatCard";
 import StatusBadge from "../shared/StatusBadge";
 import EmptyState from "../shared/EmptyState";
+import { BadgeGrid, LevelProgressCard } from "@/app/components/badges/BadgeShowcase";
 
 export default function OverviewTab({
   user,
@@ -63,6 +64,22 @@ export default function OverviewTab({
           icon={<Wallet size={19} />}
         />
       </div>
+
+      {communityStats.badgeProfile && (
+        <div className="space-y-4">
+          <LevelProgressCard profile={communityStats.badgeProfile} />
+          <Panel
+            title="Badges & achievements"
+            description="Earn badges across CAD sprints, monthly gallery themes, and community feedback."
+          >
+            <BadgeGrid
+              unlockedBadges={communityStats.badgeProfile.unlockedBadges}
+              lockedBadges={communityStats.badgeProfile.lockedBadges}
+              showLocked
+            />
+          </Panel>
+        </div>
+      )}
 
       <Panel
         title="Recent challenge runs"

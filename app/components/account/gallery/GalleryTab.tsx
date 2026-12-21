@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,11 +17,11 @@ export default function GalleryTab({
   submissions: AccountSubmission[];
 }) {
   const router = useRouter();
-  const [items, setItems] = useState(initial);
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => setItems(initial), [initial]);
+  const items = initial.filter((item) => !deletedIds.includes(item.id));
 
   async function remove(id: string) {
     if (!window.confirm("Remove this gallery submission permanently?")) return;
@@ -35,7 +35,7 @@ export default function GalleryTab({
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error ?? "Could not delete submission.");
       }
-      setItems((previous) => previous.filter((item) => item.id !== id));
+      setDeletedIds((previous) => [...previous, id]);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete submission.");

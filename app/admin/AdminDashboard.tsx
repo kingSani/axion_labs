@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { AdminActor } from "@/lib/admin/access";
@@ -92,7 +92,7 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   const visible = useMemo(() => resources.filter((item) => item.roles.includes(actor.role)), [actor.role]);
   const [resource, setResource] = useState<Resource>(visible[0]?.id ?? "orders");
   const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -109,23 +109,33 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   const canDelete = ["products", "challenges", "themes", "gallery", "orders", "quotes", "team"].includes(resource);
   const createLabel = resource === "team" ? "Add sub-admin" : `Create ${current.label.replace(/s$/, "")}`;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/${resource}`, { cache: "no-store" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "Could not load this section.");
-      setRows(payload as Row[]);
-    } catch (err) {
-      setRows([]);
-      setError(err instanceof Error ? err.message : "Could not load this section.");
-    } finally {
-      setLoading(false);
-    }
-  }, [resource]);
+  const requestKey = `${resource}:${reloadCount}`;
+  const loading = loadedKey !== requestKey;
 
-  useEffect(() => { void load(); }, [load, reloadCount]);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch(`/api/admin/${resource}`, { cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error ?? "Could not load this section.");
+        if (active) {
+          setRows(payload as Row[]);
+          setError("");
+        }
+      } catch (err) {
+        if (active) {
+          setRows([]);
+          setError(err instanceof Error ? err.message : "Could not load this section.");
+        }
+      } finally {
+        if (active) setLoadedKey(requestKey);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [resource, requestKey]);
 
   function startCreate() {
     const initial: Record<string, string | boolean> = {};

@@ -125,11 +125,17 @@ export default function AuthForm({ mode }: AuthFormProps) {
     : "";
 
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const isGoogleLinkError = errorParam === "account_not_linked";
   const [hasResolvedInitialSession, setHasResolvedInitialSession] =
-    useState(false);
+    useState(!sessionPending);
+  if (!sessionPending && !hasResolvedInitialSession) {
+    setHasResolvedInitialSession(true);
+  }
 
-  const [view, setView] = useState<AuthView>("form");
-  const [verifyReason, setVerifyReason] = useState<VerifyReason>("signup");
+  const [view, setView] = useState<AuthView>(isGoogleLinkError ? "verify" : "form");
+  const [verifyReason, setVerifyReason] = useState<VerifyReason>(
+    isGoogleLinkError ? "google_link" : "signup",
+  );
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [touched, setTouched] = useState<Record<Field, boolean>>({
@@ -153,18 +159,18 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
-  const [otpMessage, setOtpMessage] = useState("");
-  const [otpIsError, setOtpIsError] = useState(false);
+  const [otpMessage, setOtpMessage] = useState(
+    isGoogleLinkError
+      ? "An Axion Labs account already exists for this email. Verify your email address first, then sign in with Google again."
+      : "",
+  );
+  const [otpIsError, setOtpIsError] = useState(isGoogleLinkError);
 
   // Password reset fields
   const [newPassword, setNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   useEffect(() => {
-    if (!sessionPending) {
-      setHasResolvedInitialSession(true);
-    }
-
     if (
       !sessionPending &&
       session &&
@@ -174,18 +180,6 @@ export default function AuthForm({ mode }: AuthFormProps) {
       router.replace(redirectTo);
     }
   }, [session, sessionPending, view, submitting, redirectTo, router]);
-
-  useEffect(() => {
-    if (errorParam === "account_not_linked") {
-      setVerifyReason("google_link");
-      setView("verify");
-      setOtpSent(false);
-      setOtpIsError(true);
-      setOtpMessage(
-        "An Axion Labs account already exists for this email. Verify your email address first, then sign in with Google again.",
-      );
-    }
-  }, [errorParam]);
 
   function triggerShake() {
     setShake(false);

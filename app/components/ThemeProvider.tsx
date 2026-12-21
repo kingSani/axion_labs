@@ -1,19 +1,50 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 type Theme = "light" | "dark" | "system";
 type ThemeContextValue = { theme: Theme; setTheme: (theme: Theme) => void };
 
+const STORAGE_KEY = "axion-theme";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+const listeners = new Set<() => void>();
+
+function readStoredTheme(): Theme {
+  if (typeof window === "undefined") return "system";
+  const saved = window.localStorage.getItem(STORAGE_KEY);
+  return saved === "light" || saved === "dark" || saved === "system"
+    ? saved
+    : "system";
+}
+
+function subscribeTheme(callback: () => void): () => void {
+  listeners.add(callback);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function notifyThemeListeners() {
+  for (const listener of listeners) listener();
+}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("system");
-
-  useLayoutEffect(() => {
-    const saved = window.localStorage.getItem("axion-theme") as Theme | null;
-    if (saved === "light" || saved === "dark" || saved === "system") setTheme(saved);
-  }, []);
+  const theme = useSyncExternalStore<Theme>(
+    subscribeTheme,
+    readStoredTheme,
+    () => "system",
+  );
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -31,8 +62,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const updateTheme = (next: Theme) => {
-    window.localStorage.setItem("axion-theme", next);
-    setTheme(next);
+    window.localStorage.setItem(STORAGE_KEY, next);
+    notifyThemeListeners();
   };
 
   return (

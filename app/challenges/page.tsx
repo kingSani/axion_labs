@@ -15,6 +15,8 @@ import {
   GALLERY_FEATURED_BONUS_POINTS,
   GALLERY_SUBMISSION_POINTS,
 } from "@/lib/challenges/leaderboard";
+import { getLevelForPoints } from "@/lib/badges";
+import { LevelPill } from "@/app/components/badges/BadgeShowcase";
 
 export const metadata = {
   title: "Modelling Challenges | Axion Labs",
@@ -131,6 +133,11 @@ async function ChallengeList() {
                     {entry.isGuest && (
                       <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800">
                         Guest
+                      </span>
+                    )}
+                    {!entry.isGuest && (
+                      <span className="mt-1 block">
+                        <LevelPill level={getLevelForPoints(entry.points)} compact />
                       </span>
                     )}
                   </span>

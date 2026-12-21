@@ -1,3 +1,5 @@
+import type { BuilderBadgeProfile } from "@/lib/badges";
+
 export type AccountUser = { name: string; email: string };
 
 export type AccountOrder = {
@@ -47,6 +49,7 @@ export type AccountCommunityStats = {
   points: number;
   challengesCompleted: number;
   publishedSubmissions: number;
+  badgeProfile?: BuilderBadgeProfile;
 };
 
 export type AccountTab =

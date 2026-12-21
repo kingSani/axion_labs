@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test lib/challenges/*.test.ts lib/gallery/*.test.ts",
+    "test": "node --import tsx --test lib/challenges/*.test.ts lib/gallery/*.test.ts lib/badges/*.test.ts",
     "seed:challenges": "tsx scripts/seed-challenges.ts",
     "seed:gallery": "tsx scripts/seed-gallery.ts"
   },
