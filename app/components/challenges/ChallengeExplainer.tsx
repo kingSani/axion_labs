@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { HelpCircle, Info, Sparkles, X } from "lucide-react";
 
 type InfoPopoverProps = {
@@ -162,14 +168,14 @@ export function ChallengesWelcomePopup() {
           label="Explain target mass and tolerance"
           triggerText="Target mass & ±%"
           title="How mass verification works"
-          body="Axion measures the closed volume of your uploaded STL and multiplies it by the challenge material's density. Land within the ± tolerance to get verified."
+          body="Axion measures the closed volume of your uploaded GLB and multiplies it by the challenge material's density. Land within the ± tolerance to get verified."
         />
 
         <InfoPopover
           label="Explain screen recording and timing"
           triggerText="Recording & timer"
           title="Fair server-side timing"
-          body="Your timer starts on our server once entire-screen sharing is confirmed and stops the moment you submit your STL. Recordings stay private to moderators."
+          body="Your timer starts on our server once entire-screen sharing is confirmed and stops the moment you submit your GLB. Recordings stay private to moderators."
         />
 
         <InfoPopover
@@ -204,21 +210,30 @@ export function ChallengesWelcomePopup() {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
-              <p className="font-mono text-xs font-bold text-orange-500">01 · Start &amp; record</p>
+              <p className="font-mono text-xs font-bold text-orange-500">
+                01 · Start &amp; record
+              </p>
               <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                Open a challenge, review the drawing, and share your <b>entire screen</b> to start the server timer.
+                Open a challenge, review the drawing, and share your{" "}
+                <b>entire screen</b> to start the server timer.
               </p>
             </div>
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
-              <p className="font-mono text-xs font-bold text-orange-500">02 · Model &amp; export STL</p>
+              <p className="font-mono text-xs font-bold text-orange-500">
+                02 · Model &amp; export GLB
+              </p>
               <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                Build the part in mm to hit the target mass within the ± tolerance, then export a watertight STL.
+                Build the part in mm to hit the target mass within the ±
+                tolerance, then export a watertight GLB.
               </p>
             </div>
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
-              <p className="font-mono text-xs font-bold text-orange-500">03 · Rank &amp; earn points</p>
+              <p className="font-mono text-xs font-bold text-orange-500">
+                03 · Rank &amp; earn points
+              </p>
               <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                Press Submit to lock your SHA-256 hash and stop the clock. Combine challenge runs with gallery posts to climb the board.
+                Press Submit to lock your SHA-256 hash and stop the clock.
+                Combine challenge runs with gallery posts to climb the board.
               </p>
             </div>
           </div>
