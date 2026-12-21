@@ -50,3 +50,37 @@ input[type="file"]::file-selector-button:hover {
 .dark input[type="file"] {
   color: #cbd5e1;
 }
+
+@keyframes auth-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes auth-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-shake {
+  animation: auth-shake 0.35s ease-in-out;
+}
+
+.auth-fade-in {
+  animation: auth-fade-in 0.2s ease-out;
+}

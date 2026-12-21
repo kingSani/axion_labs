@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import AdminDashboard from "./AdminDashboard";
 import { getAdminActor } from "@/lib/admin/access";

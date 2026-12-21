@@ -4,13 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { getRedirectTarget } from "@/lib/auth/redirect";
-import { useSearchParams } from "next/navigation";
 
 type AuthMode = "signin" | "signup";
 type Field = "name" | "email" | "password";
+type AuthView = "form" | "verify" | "verified" | "reset";
+type VerifyReason = "signup" | "unverified_signin" | "google_link" | "manual";
 
 type AuthFormProps = {
   mode: AuthMode;
@@ -28,7 +29,13 @@ const initialValues: FormValues = {
   password: "",
 };
 
-function validateField(field: Field, value: string): string {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateField(
+  field: Field,
+  value: string,
+  enforcePasswordStrength: boolean,
+): string {
   switch (field) {
     case "name":
       if (!value.trim()) return "Please enter your name";
@@ -40,13 +47,14 @@ function validateField(field: Field, value: string): string {
 
     case "email":
       if (!value.trim()) return "Please enter your email address";
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+      if (!EMAIL_RE.test(value.trim())) {
         return "Please enter a valid email address";
       }
       return "";
 
     case "password":
       if (!value) return "Please enter your password";
+      if (!enforcePasswordStrength) return "";
       if (value.length < 8) return "Password must be at least 8 characters";
       if (!/[a-z]/.test(value)) return "Include at least one lowercase letter";
       if (!/[A-Z]/.test(value)) return "Include at least one uppercase letter";
@@ -55,7 +63,7 @@ function validateField(field: Field, value: string): string {
   }
 }
 
-function getPasswordStrength(password: string) {
+function getPasswordStrength(password: string): number {
   const checks = [
     password.length >= 8,
     /[a-z]/.test(password),
@@ -63,22 +71,65 @@ function getPasswordStrength(password: string) {
     /[0-9]/.test(password),
     /[^A-Za-z0-9]/.test(password),
   ];
-
   return checks.filter(Boolean).length;
+}
+
+function isUnverifiedEmailError(error: {
+  code?: string | null;
+  message?: string | null;
+}): boolean {
+  const haystack = `${error.code ?? ""} ${error.message ?? ""}`.toLowerCase();
+  return haystack.includes("verif") && haystack.includes("email");
+}
+
+function BrandHeader({ showBackLink = false }: { showBackLink?: boolean }) {
+  return (
+    <div className="mb-5">
+      <Link href="/" className="inline-flex min-h-10 items-center">
+        <Image
+          src="/axion-light.svg"
+          alt="Axion Labs"
+          width={40}
+          height={40}
+          preload
+          className="h-8 w-8"
+        />
+      </Link>
+      {showBackLink && (
+        <div>
+          <Link
+            href="/"
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"
+          >
+            <ArrowLeft size={14} /> Back to home
+          </Link>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
-  const isSignup = mode === "signup";
   const searchParams = useSearchParams();
-  const nextParam = searchParams.get("next");
+  const isSignup = mode === "signup";
+
+  const nextParam =
+    searchParams.get("next") ??
+    searchParams.get("redirect") ??
+    searchParams.get("callbackUrl");
+  const errorParam = searchParams.get("error");
   const redirectTo = getRedirectTarget(nextParam);
   const authQuery = nextParam
     ? `?next=${encodeURIComponent(nextParam)}`
     : "";
+
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [hasResolvedInitialSession, setHasResolvedInitialSession] =
     useState(false);
+
+  const [view, setView] = useState<AuthView>("form");
+  const [verifyReason, setVerifyReason] = useState<VerifyReason>("signup");
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [touched, setTouched] = useState<Record<Field, boolean>>({
@@ -94,18 +145,20 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [statusNotice, setStatusNotice] = useState("");
   const [shake, setShake] = useState(false);
-  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
-  const [signupVerificationPending, setSignupVerificationPending] =
-    useState(false);
-  const [signupVerificationComplete, setSignupVerificationComplete] =
-    useState(false);
-  const [showVerificationPanel, setShowVerificationPanel] = useState(false);
-  const [verificationEmail, setVerificationEmail] = useState("");
-  const [verificationCode, setVerificationCode] = useState("");
-  const [verificationSent, setVerificationSent] = useState(false);
-  const [verificationBusy, setVerificationBusy] = useState(false);
-  const [verificationMessage, setVerificationMessage] = useState("");
+
+  // Shared OTP state for email verification & password reset
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpMessage, setOtpMessage] = useState("");
+  const [otpIsError, setOtpIsError] = useState(false);
+
+  // Password reset fields
+  const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   useEffect(() => {
     if (!sessionPending) {
@@ -115,30 +168,30 @@ export default function AuthForm({ mode }: AuthFormProps) {
     if (
       !sessionPending &&
       session &&
-      !signupVerificationPending &&
+      view === "form" &&
       !submitting
     ) {
       router.replace(redirectTo);
     }
-  }, [
-    session,
-    sessionPending,
-    signupVerificationPending,
-    submitting,
-    redirectTo,
-    router,
-  ]);
+  }, [session, sessionPending, view, submitting, redirectTo, router]);
 
   useEffect(() => {
-    const errorCode = new URLSearchParams(window.location.search).get("error");
-    if (errorCode === "account_not_linked") {
-      setNeedsEmailVerification(true);
-      setShowVerificationPanel(true);
-      setServerError(
-        "Google could not be matched to this Axion account. Verify the email on your existing Axion account, then try Google again.",
+    if (errorParam === "account_not_linked") {
+      setVerifyReason("google_link");
+      setView("verify");
+      setOtpSent(false);
+      setOtpIsError(true);
+      setOtpMessage(
+        "An Axion Labs account already exists for this email. Verify your email address first, then sign in with Google again.",
       );
     }
-  }, []);
+  }, [errorParam]);
+
+  function triggerShake() {
+    setShake(false);
+    requestAnimationFrame(() => setShake(true));
+    window.setTimeout(() => setShake(false), 400);
+  }
 
   function updateField(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -146,15 +199,25 @@ export default function AuthForm({ mode }: AuthFormProps) {
     if (touched[field]) {
       setErrors((current) => ({
         ...current,
-        [field]: validateField(field, value),
+        [field]: validateField(field, value, isSignup),
       }));
     }
 
     setServerError("");
+    setStatusNotice("");
+  }
+
+  function handleBlur(field: Field) {
+    setTouched((current) => ({ ...current, [field]: true }));
+    setErrors((current) => ({
+      ...current,
+      [field]: validateField(field, values[field], isSignup),
+    }));
   }
 
   async function handleGoogleSignIn() {
     setServerError("");
+    setStatusNotice("");
     setSubmitting(true);
     try {
       const result = await authClient.signIn.social({
@@ -177,129 +240,176 @@ export default function AuthForm({ mode }: AuthFormProps) {
     }
   }
 
-  async function requestVerificationCode(email: string) {
-    setVerificationBusy(true);
-    setVerificationMessage("");
+  async function sendOtp(
+    emailInput: string,
+    type: "email-verification" | "forget-password",
+  ): Promise<boolean> {
+    const email = emailInput.trim().toLowerCase();
+    if (!email || !EMAIL_RE.test(email)) {
+      setOtpIsError(true);
+      setOtpMessage("Enter a valid email address.");
+      return false;
+    }
+
+    setOtpBusy(true);
+    setOtpIsError(false);
+    setOtpMessage("");
     try {
       const { error } = await authClient.emailOtp.sendVerificationOtp({
         email,
-        type: "email-verification",
+        type,
       });
       if (error) {
-        setVerificationMessage(
-          error.message || "Could not send a verification code.",
-        );
-        return;
+        setOtpIsError(true);
+        setOtpMessage(error.message || "Could not send a verification code.");
+        return false;
       }
-      setVerificationEmail(email);
-      setVerificationSent(true);
-      setVerificationMessage("Check your email for a verification code.");
+      setOtpEmail(email);
+      setOtpSent(true);
+      setOtpIsError(false);
+      setOtpMessage("A new code has been sent to your email.");
+      return true;
     } catch (error) {
-      setVerificationMessage(
+      setOtpIsError(true);
+      setOtpMessage(
         error instanceof Error
           ? error.message
           : "Could not send a verification code.",
       );
+      return false;
     } finally {
-      setVerificationBusy(false);
+      setOtpBusy(false);
     }
   }
 
-  async function sendVerificationCode() {
-    const email = verificationEmail.trim().toLowerCase();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setVerificationMessage("Enter a valid email address.");
+  async function handleVerifyEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = otpEmail.trim().toLowerCase();
+    const otp = otpCode.trim();
+
+    if (!email || !EMAIL_RE.test(email)) {
+      setOtpIsError(true);
+      setOtpMessage("Enter a valid email address.");
       return;
     }
-
-    await requestVerificationCode(email);
-  }
-
-  async function verifyAccountEmail() {
-    const email = verificationEmail.trim().toLowerCase();
-    const otp = verificationCode.trim();
     if (!otp) {
-      setVerificationMessage("Enter the verification code from your email.");
+      setOtpIsError(true);
+      setOtpMessage("Enter the verification code from your email.");
       return;
     }
 
-    setVerificationBusy(true);
-    setVerificationMessage("");
+    setOtpBusy(true);
+    setOtpIsError(false);
+    setOtpMessage("");
     try {
       const { error, data } = await authClient.emailOtp.verifyEmail({
         email,
         otp,
       });
       if (error) {
-        setVerificationMessage(
-          error.message || "That code could not be verified.",
+        setOtpIsError(true);
+        setOtpMessage(error.message || "That code could not be verified.");
+        return;
+      }
+
+      if (verifyReason === "google_link") {
+        setView("form");
+        setValues((current) => ({ ...current, email }));
+        setStatusNotice(
+          "Email verified. You can now continue with Google or sign in with your password.",
         );
         return;
       }
-      setNeedsEmailVerification(false);
-      setServerError("");
 
-      if (signupVerificationPending) {
-        setSignupVerificationPending(false);
-        setVerificationSent(false);
-        if (session || data?.token) {
-          router.replace(redirectTo);
-          router.refresh();
-        } else {
-          setSignupVerificationComplete(true);
-          setVerificationMessage(
-            "Your email is verified. Sign in to continue.",
-          );
-        }
+      if (data?.token) {
+        router.replace(redirectTo);
+        router.refresh();
         return;
       }
 
-      setVerificationMessage(
-        "Email verified. You can now continue with Google.",
-      );
+      setView("verified");
     } catch (error) {
-      setVerificationMessage(
+      setOtpIsError(true);
+      setOtpMessage(
         error instanceof Error
           ? error.message
           : "That code could not be verified.",
       );
     } finally {
-      setVerificationBusy(false);
+      setOtpBusy(false);
     }
   }
 
-  function handleBlur(field: Field) {
-    setTouched((current) => ({ ...current, [field]: true }));
-    setErrors((current) => ({
-      ...current,
-      [field]: validateField(field, values[field]),
-    }));
-  }
+  async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = otpEmail.trim().toLowerCase();
+    const otp = otpCode.trim();
 
-  function triggerShake() {
-    setShake(false);
-    requestAnimationFrame(() => setShake(true));
-    window.setTimeout(() => setShake(false), 400);
+    if (!otpSent) {
+      await sendOtp(email, "forget-password");
+      return;
+    }
+
+    if (!otp) {
+      setOtpIsError(true);
+      setOtpMessage("Enter the reset code from your email.");
+      return;
+    }
+
+    const passwordError = validateField("password", newPassword, true);
+    if (passwordError) {
+      setOtpIsError(true);
+      setOtpMessage(passwordError);
+      return;
+    }
+
+    setOtpBusy(true);
+    setOtpIsError(false);
+    setOtpMessage("");
+    try {
+      const { error } = await authClient.emailOtp.resetPassword({
+        email,
+        otp,
+        password: newPassword,
+      });
+      if (error) {
+        setOtpIsError(true);
+        setOtpMessage(error.message || "Could not reset your password.");
+        return;
+      }
+
+      setView("form");
+      setNewPassword("");
+      setOtpCode("");
+      setOtpSent(false);
+      setValues((current) => ({ ...current, email, password: "" }));
+      setStatusNotice(
+        "Your password has been updated. Sign in with your new password.",
+      );
+    } catch (error) {
+      setOtpIsError(true);
+      setOtpMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not reset your password.",
+      );
+    } finally {
+      setOtpBusy(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setServerError("");
+    setStatusNotice("");
 
     const fields: Field[] = isSignup
       ? ["name", "email", "password"]
       : ["email", "password"];
 
     const nextErrors = { ...errors };
-
     for (const field of fields) {
-      if (field === "password" && !isSignup) {
-        nextErrors.password = values.password
-          ? ""
-          : "Please enter your password";
-      } else {
-        nextErrors[field] = validateField(field, values[field]);
-      }
+      nextErrors[field] = validateField(field, values[field], isSignup);
     }
 
     setErrors(nextErrors);
@@ -315,21 +425,32 @@ export default function AuthForm({ mode }: AuthFormProps) {
       return;
     }
 
+    const normalizedEmail = values.email.trim().toLowerCase();
     setSubmitting(true);
 
     try {
       const result = isSignup
         ? await authClient.signUp.email({
             name: values.name.trim(),
-            email: values.email.trim().toLowerCase(),
+            email: normalizedEmail,
             password: values.password,
           })
         : await authClient.signIn.email({
-            email: values.email.trim().toLowerCase(),
+            email: normalizedEmail,
             password: values.password,
           });
 
       if (result.error) {
+        if (!isSignup && isUnverifiedEmailError(result.error)) {
+          setOtpEmail(normalizedEmail);
+          setOtpCode("");
+          setOtpSent(false);
+          setVerifyReason("unverified_signin");
+          setView("verify");
+          await sendOtp(normalizedEmail, "email-verification");
+          return;
+        }
+
         setServerError(
           result.error.message || "Authentication failed. Please try again.",
         );
@@ -338,12 +459,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
       }
 
       if (isSignup) {
-        const email = values.email.trim().toLowerCase();
-        setVerificationEmail(email);
-        setVerificationCode("");
-        setVerificationSent(false);
-        setSignupVerificationPending(true);
-        await requestVerificationCode(email);
+        // Neon Auth sends the initial verification OTP automatically when
+        // "Require email verification" is enabled; don't double-send here.
+        setOtpEmail(normalizedEmail);
+        setOtpCode("");
+        setOtpSent(true);
+        setOtpIsError(false);
+        setOtpMessage("");
+        setVerifyReason("signup");
+        setView("verify");
         return;
       }
 
@@ -361,10 +485,31 @@ export default function AuthForm({ mode }: AuthFormProps) {
     }
   }
 
+  function openManualVerify() {
+    setOtpEmail(values.email.trim().toLowerCase());
+    setOtpCode("");
+    setOtpSent(false);
+    setOtpIsError(false);
+    setOtpMessage("");
+    setVerifyReason("manual");
+    setView("verify");
+  }
+
+  function openForgotPassword() {
+    setOtpEmail(values.email.trim().toLowerCase());
+    setOtpCode("");
+    setNewPassword("");
+    setOtpSent(false);
+    setOtpIsError(false);
+    setOtpMessage("");
+    setView("reset");
+  }
+
   const passwordStrength = getPasswordStrength(values.password);
+  const newPasswordStrength = getPasswordStrength(newPassword);
 
   if (
-    (session && !signupVerificationPending && !submitting) ||
+    (session && view === "form" && !submitting) ||
     (sessionPending && !hasResolvedInitialSession)
   ) {
     return (
@@ -374,86 +519,132 @@ export default function AuthForm({ mode }: AuthFormProps) {
     );
   }
 
-  if (signupVerificationPending) {
+  if (view === "verify") {
+    const canEditEmail = verifyReason !== "signup";
+    const description =
+      verifyReason === "signup"
+        ? `Enter the verification code sent to ${otpEmail} to finish creating your account.`
+        : verifyReason === "google_link"
+          ? "Verify your existing Axion Labs email address so Google can be linked to your account."
+          : verifyReason === "unverified_signin"
+            ? `Your email (${otpEmail}) must be verified before you can sign in.`
+            : "Enter your account email to receive a one-time verification code.";
+
     return (
       <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
-        <Link href="/" className="mb-5 inline-flex min-h-10 items-center">
-          <Image
-            src="/axion-light.svg"
-            alt="Axion Labs"
-            width={40}
-            height={40}
-            preload
-            className="h-8 w-8"
-          />
-        </Link>
+        <BrandHeader />
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-orange-600">
-          One last step
+          Email verification
         </p>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
           Verify your email
         </h1>
-        <p className="mt-2 text-sm leading-5 text-zinc-600">
-          We sent a verification code to <strong>{verificationEmail}</strong>.
-          Enter it below to finish creating your account.
-        </p>
-        {verificationMessage && (
-          <p role="status" className="mt-3 text-xs text-zinc-700">
-            {verificationMessage}
-          </p>
-        )}
-        {verificationSent && (
-          <input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            aria-label="Verification code"
-            placeholder="Enter verification code"
-            value={verificationCode}
-            onChange={(event) => setVerificationCode(event.target.value)}
-            className="mt-4 h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
-          />
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {verificationSent && (
+        <p className="mt-2 text-sm leading-5 text-zinc-600">{description}</p>
+
+        <form onSubmit={handleVerifyEmail} className="mt-4 space-y-3.5" noValidate>
+          {canEditEmail && (
+            <div>
+              <label
+                htmlFor="verify-email"
+                className="mb-1.5 block text-xs font-medium text-zinc-700"
+              >
+                Email address
+              </label>
+              <input
+                id="verify-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={otpEmail}
+                onChange={(event) => setOtpEmail(event.target.value)}
+                className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+              />
+            </div>
+          )}
+
+          {otpSent && (
+            <div>
+              <label
+                htmlFor="verify-otp"
+                className="mb-1.5 block text-xs font-medium text-zinc-700"
+              >
+                Verification code
+              </label>
+              <input
+                id="verify-otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="Enter verification code"
+                value={otpCode}
+                onChange={(event) => setOtpCode(event.target.value)}
+                className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+              />
+            </div>
+          )}
+
+          {otpMessage && (
+            <p
+              role={otpIsError ? "alert" : "status"}
+              className={`rounded-lg px-3 py-2 text-xs ${
+                otpIsError
+                  ? "bg-red-50 text-red-700"
+                  : "bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              {otpMessage}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            {otpSent && (
+              <button
+                type="submit"
+                disabled={otpBusy}
+                className="min-h-10 rounded-lg bg-zinc-950 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60"
+              >
+                {otpBusy ? "Verifying..." : "Verify email"}
+              </button>
+            )}
             <button
               type="button"
-              onClick={verifyAccountEmail}
-              disabled={verificationBusy}
-              className="min-h-10 rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              onClick={() => void sendOtp(otpEmail, "email-verification")}
+              disabled={otpBusy}
+              className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+                otpSent
+                  ? "border border-zinc-300 text-zinc-800 hover:border-zinc-400"
+                  : "bg-zinc-950 text-white hover:bg-orange-600"
+              }`}
             >
-              Verify email
+              {otpBusy
+                ? "Please wait..."
+                : otpSent
+                  ? "Resend code"
+                  : "Send verification code"}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={sendVerificationCode}
-            disabled={verificationBusy}
-            className="min-h-10 rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-800 disabled:opacity-60"
-          >
-            {verificationBusy
-              ? "Please wait…"
-              : verificationSent
-                ? "Resend code"
-                : "Send verification code"}
-          </button>
-        </div>
+          </div>
+        </form>
+
+        <button
+          type="button"
+          onClick={() => {
+            setView("form");
+            setOtpMessage("");
+          }}
+          className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"
+        >
+          <ArrowLeft size={14} /> Back to {isSignup ? "sign up" : "sign in"}
+        </button>
       </section>
     );
   }
 
-  if (signupVerificationComplete) {
+  if (view === "verified") {
     return (
       <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
-        <Link href="/" className="mb-5 inline-flex min-h-10 items-center">
-          <Image
-            src="/axion-light.svg"
-            alt="Axion Labs"
-            width={40}
-            height={40}
-            preload
-            className="h-8 w-8"
-          />
-        </Link>
+        <BrandHeader />
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600">
+          Verified
+        </p>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
           Email verified
         </h1>
@@ -462,11 +653,175 @@ export default function AuthForm({ mode }: AuthFormProps) {
           continue.
         </p>
         <Link
-          href="/auth/signin"
+          href={`/auth/signin${authQuery}`}
           className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
         >
           Go to sign in
         </Link>
+      </section>
+    );
+  }
+
+  if (view === "reset") {
+    return (
+      <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
+        <BrandHeader />
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+          Account recovery
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+          Reset your password
+        </h1>
+        <p className="mt-2 text-sm leading-5 text-zinc-600">
+          {otpSent
+            ? `Enter the code sent to ${otpEmail} and choose a new password.`
+            : "Enter your account email and we'll send you a one-time reset code."}
+        </p>
+
+        <form
+          onSubmit={handleResetPassword}
+          className="mt-4 space-y-3.5"
+          noValidate
+        >
+          <div>
+            <label
+              htmlFor="reset-email"
+              className="mb-1.5 block text-xs font-medium text-zinc-700"
+            >
+              Email address
+            </label>
+            <input
+              id="reset-email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={otpEmail}
+              onChange={(event) => setOtpEmail(event.target.value)}
+              disabled={otpSent}
+              className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100 disabled:bg-zinc-50 disabled:text-zinc-500"
+            />
+          </div>
+
+          {otpSent && (
+            <>
+              <div>
+                <label
+                  htmlFor="reset-otp"
+                  className="mb-1.5 block text-xs font-medium text-zinc-700"
+                >
+                  Reset code
+                </label>
+                <input
+                  id="reset-otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="Enter code from email"
+                  value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value)}
+                  className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="reset-password"
+                  className="mb-1.5 block text-xs font-medium text-zinc-700"
+                >
+                  New password
+                </label>
+                <div className="relative flex items-center">
+                  <input
+                    id="reset-password"
+                    type={showNewPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Create a new password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3.5 pr-16 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((c) => !c)}
+                    aria-label={
+                      showNewPassword ? "Hide password" : "Show password"
+                    }
+                    className="absolute right-1.5 flex h-9 items-center justify-center rounded-md px-2.5 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                  >
+                    {showNewPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {newPassword.length > 0 && (
+                  <div className="mt-2">
+                    <div className="mb-1.5 flex gap-1">
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <div
+                          key={index}
+                          className={`h-1 flex-1 rounded-full transition ${
+                            index < newPasswordStrength
+                              ? newPasswordStrength <= 2
+                                ? "bg-red-400"
+                                : newPasswordStrength <= 4
+                                  ? "bg-amber-400"
+                                  : "bg-emerald-500"
+                              : "bg-zinc-200"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {otpMessage && (
+            <p
+              role={otpIsError ? "alert" : "status"}
+              className={`rounded-lg px-3 py-2 text-xs ${
+                otpIsError
+                  ? "bg-red-50 text-red-700"
+                  : "bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              {otpMessage}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="submit"
+              disabled={otpBusy}
+              className="min-h-11 flex-1 rounded-lg bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60"
+            >
+              {otpBusy
+                ? "Please wait..."
+                : otpSent
+                  ? "Update password"
+                  : "Send reset code"}
+            </button>
+            {otpSent && (
+              <button
+                type="button"
+                onClick={() => void sendOtp(otpEmail, "forget-password")}
+                disabled={otpBusy}
+                className="min-h-11 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-800 transition hover:border-zinc-400 disabled:opacity-60"
+              >
+                Resend
+              </button>
+            )}
+          </div>
+        </form>
+
+        <button
+          type="button"
+          onClick={() => {
+            setView("form");
+            setOtpMessage("");
+          }}
+          className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"
+        >
+          <ArrowLeft size={14} /> Back to sign in
+        </button>
       </section>
     );
   }
@@ -488,24 +843,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
   return (
     <section className="flex w-full max-w-[390px] flex-col justify-center px-5 py-6 sm:px-8 sm:py-4 lg:px-5 xl:px-8">
-      <div className="mb-5">
-        <Link href="/" className="inline-flex min-h-10 items-center">
-          <Image
-            src="/axion-light.svg"
-            alt="Axion Labs"
-            width={40}
-            height={40}
-            preload
-            className="h-8 w-8"
-          />
-        </Link>
-        <Link
-          href="/"
-          className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition hover:text-orange-600"
-        >
-          <ArrowLeft size={14} /> Back to home
-        </Link>
-      </div>
+      <BrandHeader showBackLink />
 
       <div className="mb-5">
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-orange-600">
@@ -523,6 +861,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
         </p>
       </div>
 
+      {statusNotice && (
+        <div
+          role="status"
+          className="auth-fade-in mb-4 rounded-lg bg-emerald-50 px-3 py-2.5 text-xs text-emerald-700"
+        >
+          {statusNotice}
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         noValidate
@@ -536,17 +883,19 @@ export default function AuthForm({ mode }: AuthFormProps) {
         >
           <span
             aria-hidden="true"
-            className="font-bold text-base text-blue-600"
+            className="text-base font-bold text-blue-600"
           >
             G
           </span>
           Continue with Google
         </button>
+
         <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-widest text-zinc-400">
           <span className="h-px flex-1 bg-zinc-200" />
           or with email
           <span className="h-px flex-1 bg-zinc-200" />
         </div>
+
         {isSignup && (
           <div className="mb-3.5">
             <label
@@ -609,6 +958,15 @@ export default function AuthForm({ mode }: AuthFormProps) {
             >
               Password
             </label>
+            {!isSignup && (
+              <button
+                type="button"
+                onClick={openForgotPassword}
+                className="text-xs font-semibold text-orange-600 transition hover:text-orange-700"
+              >
+                Forgot password?
+              </button>
+            )}
           </div>
 
           <div className="relative flex items-center">
@@ -631,7 +989,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
               type="button"
               onClick={() => setShowPassword((current) => !current)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-1.5 flex h-9 px-2.5 items-center justify-center rounded-md text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+              className="absolute right-1.5 flex h-9 items-center justify-center rounded-md px-2.5 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -699,94 +1057,14 @@ export default function AuthForm({ mode }: AuthFormProps) {
         </button>
       </form>
 
-      {!isSignup && !needsEmailVerification && !verificationMessage && (
+      {!isSignup && (
         <button
           type="button"
-          onClick={() => setShowVerificationPanel((open) => !open)}
+          onClick={openManualVerify}
           className="mt-4 w-full text-center text-xs font-semibold text-orange-600 transition hover:text-orange-700"
         >
-          {showVerificationPanel
-            ? "Hide email verification"
-            : "Verify your email address"}
+          Need to verify your email address?
         </button>
-      )}
-
-      {(showVerificationPanel ||
-        needsEmailVerification ||
-        verificationMessage) && (
-        <section
-          className="mt-4 rounded-xl border border-orange-200 bg-orange-50/70 p-4"
-          aria-label="Verify email address"
-        >
-          <h2 className="text-sm font-semibold text-zinc-900">
-            Verify your Axion account email
-          </h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-600">
-            Neon needs the existing account email verified before Google can be
-            matched to it.
-          </p>
-          <label
-            htmlFor="verification-email"
-            className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700"
-          >
-            Email address
-          </label>
-          <input
-            id="verification-email"
-            type="email"
-            autoComplete="email"
-            value={verificationEmail}
-            onChange={(event) => setVerificationEmail(event.target.value)}
-            className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
-          />
-          {verificationSent && (
-            <>
-              <label
-                htmlFor="verification-code"
-                className="mb-1.5 mt-3 block text-xs font-medium text-zinc-700"
-              >
-                Verification code
-              </label>
-              <input
-                id="verification-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={verificationCode}
-                onChange={(event) => setVerificationCode(event.target.value)}
-                className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
-              />
-            </>
-          )}
-          {verificationMessage && (
-            <p role="status" className="mt-2 text-xs text-zinc-700">
-              {verificationMessage}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={sendVerificationCode}
-              disabled={verificationBusy}
-              className="min-h-9 rounded-full bg-zinc-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
-            >
-              {verificationBusy
-                ? "Please wait…"
-                : verificationSent
-                  ? "Resend code"
-                  : "Send verification code"}
-            </button>
-            {verificationSent && (
-              <button
-                type="button"
-                onClick={verifyAccountEmail}
-                disabled={verificationBusy}
-                className="min-h-9 rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 disabled:opacity-60"
-              >
-                Verify email
-              </button>
-            )}
-          </div>
-        </section>
       )}
 
       <p className="mt-5 text-center text-xs text-zinc-500">
@@ -800,22 +1078,22 @@ export default function AuthForm({ mode }: AuthFormProps) {
       </p>
 
       <p className="mt-4 text-center text-[10px] leading-4 text-zinc-400">
-        By continuing, you agree to Axion Labs&apos; terms and privacy policy.
+        By continuing, you agree to Axion Labs&apos;{" "}
+        <Link
+          href="/terms"
+          className="underline underline-offset-2 transition hover:text-orange-600"
+        >
+          Terms &amp; Conditions
+        </Link>{" "}
+        and{" "}
+        <Link
+          href="/privacy"
+          className="underline underline-offset-2 transition hover:text-orange-600"
+        >
+          Privacy Policy
+        </Link>
+        .
       </p>
-
-      <style>{`
-        @keyframes auth-shake {
-          0%, 100% { transform: translateX(0); }
-          20%, 60% { transform: translateX(-5px); }
-          40%, 80% { transform: translateX(5px); }
-        }
-        @keyframes auth-fade-in {
-          from { opacity: 0; transform: translateY(-4px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .auth-shake { animation: auth-shake 0.35s ease-in-out; }
-        .auth-fade-in { animation: auth-fade-in 0.2s ease-out; }
-      `}</style>
     </section>
   );
 }

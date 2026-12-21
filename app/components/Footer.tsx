@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 const subscribe = () => () => {};
 const getClientYear = () => new Date().getFullYear();
@@ -20,7 +21,21 @@ export default function Footer() {
 
         <p>© {year} Axion Labs. All rights reserved.</p>
 
-        <p>Built for curious minds</p>
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+          <Link
+            href="/privacy"
+            className="transition hover:text-orange-500 dark:hover:text-orange-400"
+          >
+            Privacy Policy
+          </Link>
+          <Link
+            href="/terms"
+            className="transition hover:text-orange-500 dark:hover:text-orange-400"
+          >
+            Terms &amp; Conditions
+          </Link>
+          <span>Built for curious minds</span>
+        </div>
       </div>
     </footer>
   );

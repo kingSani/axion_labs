@@ -9,5 +9,5 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/dashboard/:path*", "/gallery/submit"],
+  matcher: ["/account/:path*"],
 };

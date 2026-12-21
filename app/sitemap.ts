@@ -21,6 +21,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/store`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/gallery`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/challenges`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${siteUrl}/privacy`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${siteUrl}/terms`, changeFrequency: "monthly", priority: 0.4 },
     ...themes.map(({ slug }) => ({
       url: `${siteUrl}/gallery/${slug}`,
       changeFrequency: "weekly" as const,
