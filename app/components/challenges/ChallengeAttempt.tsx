@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { authClient } from "@/lib/auth/client";
 import { formatElapsed } from "@/lib/challenges/leaderboard";
+import { InfoPopover } from "./ChallengeExplainer";
 
 type Phase = "idle" | "starting" | "recording" | "submitting" | "finishing" | "done";
 
@@ -388,7 +389,14 @@ export default function ChallengeAttempt({
       <section className={card}>
         <h2 className="font-semibold tracking-tight">Ready to compete?</h2>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
-          <li>You will be asked to share your <b>entire screen</b>. The attempt is recorded for verification.</li>
+          <li>
+            You will be asked to share your <b>entire screen</b>. The attempt is recorded for verification.{" "}
+            <InfoPopover
+              label="Explain screen recording"
+              title="Why entire screen?"
+              body="We capture 5-second video chunks so moderators can verify original CAD modelling. Recordings stay private—close sensitive tabs before starting."
+            />
+          </li>
           <li>The timer starts once recording is confirmed and stops when you press Submit.</li>
           <li>
             Model a {material} part of about{" "}
@@ -441,7 +449,15 @@ export default function ChallengeAttempt({
             <p className="font-mono text-5xl font-bold tabular-nums text-orange-500">{formatElapsed(elapsedMs)}</p>
           </div>
           <div className="text-right">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Session code</p>
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Session code
+              <InfoPopover
+                label="Explain session code"
+                title="Live attempt proof"
+                body="This unique code ties your screen recording to this server-timed run. Keep this window visible in your recording."
+                align="right"
+              />
+            </p>
             <p className="font-mono text-2xl font-bold tracking-widest">{sessionCode}</p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Keep this page visible in your recording.</p>
           </div>
@@ -464,7 +480,14 @@ export default function ChallengeAttempt({
         {error && <p role="alert" className="mt-4 rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
 
         <div className="mt-6">
-          <label htmlFor="stl" className="text-sm font-semibold">When you are done, export an STL and select it</label>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="stl" className="text-sm font-semibold">When you are done, export an STL and select it</label>
+            <InfoPopover
+              label="Explain STL hash lock"
+              title="Instant clock stop + SHA-256 lock"
+              body="When you select your STL we hash it locally. Pressing Submit immediately stops the server clock and verifies your upload matches that exact file."
+            />
+          </div>
           <input
             id="stl"
             type="file"

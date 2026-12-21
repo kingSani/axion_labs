@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { InfoPopover } from "./ChallengeExplainer";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/lib/challenges/leaderboard";
 
 export default function LeaderboardTable({
@@ -12,20 +13,19 @@ export default function LeaderboardTable({
   initialEntries: LeaderboardEntry[];
 }) {
   const [period, setPeriod] = useState<LeaderboardPeriod>("all");
-  const [entries, setEntries] = useState(initialEntries);
+  const [monthEntries, setMonthEntries] = useState<LeaderboardEntry[]>(initialEntries);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (period === "all") setEntries(initialEntries);
-  }, [initialEntries, period]);
+  const entries = period === "all" ? initialEntries : monthEntries;
 
   async function choose(next: LeaderboardPeriod) {
     if (next === period) return;
     setPeriod(next);
+    if (next === "all") return;
     setLoading(true);
     try {
       const res = await fetch(`/api/challenges/${slug}/leaderboard?period=${next}`);
-      if (res.ok) setEntries((await res.json()).entries);
+      if (res.ok) setMonthEntries((await res.json()).entries);
     } finally {
       setLoading(false);
     }
@@ -34,7 +34,14 @@ export default function LeaderboardTable({
   return (
     <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold tracking-tight">Leaderboard</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="font-semibold tracking-tight">Leaderboard</h2>
+          <InfoPopover
+            label="Explain challenge leaderboard rules"
+            title="How rankings are decided"
+            body="Ranked by fastest verified server time. Only each builder's personal best counts. Equal times tie on rank and break by earliest submission, then smallest mass error."
+          />
+        </div>
         <div className="flex rounded-full bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800">
           {(["all", "month"] as const).map((value) => (
             <button
@@ -76,7 +83,7 @@ export default function LeaderboardTable({
                       </Link>
                     ) : entry.displayName}
                   </p>
-                  <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>{entry.massErrorPct.toFixed(2)}% off target</span>
                     {entry.isGuest && (
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold dark:bg-slate-800">
@@ -84,8 +91,14 @@ export default function LeaderboardTable({
                       </span>
                     )}
                     {entry.reviewed && (
-                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
                         Reviewed
+                        <InfoPopover
+                          label="Explain Reviewed badge"
+                          title="Moderator reviewed"
+                          body="An Axion Labs moderator manually checked this attempt's screen recording and approved the run."
+                          align="right"
+                        />
                       </span>
                     )}
                   </p>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
 import {
   galleryCommentsTable,
@@ -19,9 +19,13 @@ export type SubmissionCardData = {
   coverUrl: string;
   hasModel: boolean;
   featured: boolean;
+  likeCount: number;
 };
 
-export const toCard = (row: SubmissionRow): SubmissionCardData => ({
+export const toCard = (
+  row: SubmissionRow,
+  likeCount = 0,
+): SubmissionCardData => ({
   id: row.id,
   title: row.title,
   creatorName: row.creatorName,
@@ -29,13 +33,31 @@ export const toCard = (row: SubmissionRow): SubmissionCardData => ({
   coverUrl: publicUrl(row.imageKeys[0]),
   hasModel: !!row.modelKey,
   featured: row.featured,
+  likeCount,
 });
 
 const published = eq(gallerySubmissionsTable.status, "published");
 
-/** Newest month first. Includes per-theme counts and up to four cover images. */
+export async function getLikeCountsBySubmissionIds(
+  submissionIds: string[],
+): Promise<Map<string, number>> {
+  if (submissionIds.length === 0) return new Map();
+
+  const rows = await db
+    .select({
+      submissionId: galleryLikesTable.submissionId,
+      likeCount: count(),
+    })
+    .from(galleryLikesTable)
+    .where(inArray(galleryLikesTable.submissionId, submissionIds))
+    .groupBy(galleryLikesTable.submissionId);
+
+  return new Map(rows.map((row) => [row.submissionId, Number(row.likeCount)]));
+}
+
+/** Newest month first. Includes per-theme design counts, total likes, and up to four cover images. */
 export async function listThemesWithPreview() {
-  const [themes, subs] = await Promise.all([
+  const [themes, subs, themeLikes] = await Promise.all([
     db.select().from(galleryThemesTable).orderBy(desc(galleryThemesTable.monthKey)),
     db
       .select({
@@ -45,13 +67,30 @@ export async function listThemesWithPreview() {
       .from(gallerySubmissionsTable)
       .where(published)
       .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt)),
+    db
+      .select({
+        themeId: gallerySubmissionsTable.themeId,
+        likeCount: count(),
+      })
+      .from(galleryLikesTable)
+      .innerJoin(
+        gallerySubmissionsTable,
+        eq(galleryLikesTable.submissionId, gallerySubmissionsTable.id),
+      )
+      .where(published)
+      .groupBy(gallerySubmissionsTable.themeId),
   ]);
+
+  const likesByTheme = new Map(
+    themeLikes.map((row) => [row.themeId, Number(row.likeCount)]),
+  );
 
   return themes.map((theme) => {
     const mine = subs.filter((s) => s.themeId === theme.id);
     return {
       ...theme,
       count: mine.length,
+      likeCount: likesByTheme.get(theme.id) ?? 0,
       thumbnailUrl: theme.thumbnailKey ? publicUrl(theme.thumbnailKey) : null,
       covers: mine.slice(0, 4).map((s) => publicUrl(s.imageKeys[0])),
     };
@@ -87,7 +126,9 @@ export async function listThemeSubmissions(themeId: string) {
     .from(gallerySubmissionsTable)
     .where(and(eq(gallerySubmissionsTable.themeId, themeId), published))
     .orderBy(desc(gallerySubmissionsTable.featured), desc(gallerySubmissionsTable.publishedAt));
-  return rows.map(toCard);
+
+  const likesMap = await getLikeCountsBySubmissionIds(rows.map((r) => r.id));
+  return rows.map((row) => toCard(row, likesMap.get(row.id) ?? 0));
 }
 
 export async function getPublishedSubmission(id: string) {
@@ -127,7 +168,12 @@ export async function listMoreByCreator(userId: string, excludeId: string) {
     .where(and(eq(gallerySubmissionsTable.userId, userId), published, ne(gallerySubmissionsTable.id, excludeId)))
     .orderBy(desc(gallerySubmissionsTable.publishedAt))
     .limit(4);
-  return rows.map((r) => ({ ...toCard(r.submission), themeSlug: r.themeSlug }));
+
+  const likesMap = await getLikeCountsBySubmissionIds(rows.map((r) => r.submission.id));
+  return rows.map((r) => ({
+    ...toCard(r.submission, likesMap.get(r.submission.id) ?? 0),
+    themeSlug: r.themeSlug,
+  }));
 }
 
 export async function listOpenThemes() {
@@ -171,6 +217,7 @@ export async function getSubmissionEngagement(
     likedByViewer: viewerLike.length > 0,
     comments: comments.map((comment) => ({
       id: comment.id,
+      parentId: comment.parentId,
       userId: comment.userId,
       authorName: comment.authorName,
       body: comment.body,

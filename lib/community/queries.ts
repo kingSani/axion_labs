@@ -7,10 +7,44 @@ import { monthLabel, publicUrl } from "@/lib/gallery/keys";
 import { listThemesWithPreview } from "@/lib/gallery/queries";
 
 export type LandingCommunityData = {
-  leaders: { rank: number; displayName: string; points: number; challengesCompleted: number; userId: string | null }[];
-  challenges: { id: string; slug: string; title: string; description: string; difficulty: string; material: string; targetMassG: string; drawingUrl: string | null }[];
-  themes: { id: string; slug: string; title: string; description: string; monthLabel: string; submissionsOpen: boolean; count: number; thumbnailUrl: string | null; covers: string[] }[];
-  events: { id: string; type: "theme" | "challenge" | "activity"; badge: string; title: string; subtitle: string; href: string }[];
+  leaders: {
+    rank: number;
+    displayName: string;
+    points: number;
+    challengesCompleted: number;
+    gallerySubmissions: number;
+    userId: string | null;
+  }[];
+  challenges: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string;
+    difficulty: string;
+    material: string;
+    targetMassG: string;
+    drawingUrl: string | null;
+  }[];
+  themes: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string;
+    monthLabel: string;
+    submissionsOpen: boolean;
+    count: number;
+    likeCount: number;
+    thumbnailUrl: string | null;
+    covers: string[];
+  }[];
+  events: {
+    id: string;
+    type: "theme" | "challenge" | "activity";
+    badge: string;
+    title: string;
+    subtitle: string;
+    href: string;
+  }[];
 };
 
 export async function getLandingCommunityData(): Promise<LandingCommunityData> {
@@ -24,31 +58,65 @@ export async function getLandingCommunityData(): Promise<LandingCommunityData> {
       .orderBy(desc(attemptsTable.submittedAt)).limit(3),
   ]);
   const formattedThemes = themes.slice(0, 6).map((t) => ({
-    id: t.id, slug: t.slug, title: t.title, description: t.description, monthLabel: monthLabel(t.monthKey),
-    submissionsOpen: t.submissionsOpen, count: t.count, thumbnailUrl: t.thumbnailUrl ?? t.covers[0] ?? null, covers: t.covers,
+    id: t.id,
+    slug: t.slug,
+    title: t.title,
+    description: t.description,
+    monthLabel: monthLabel(t.monthKey),
+    submissionsOpen: t.submissionsOpen,
+    count: t.count,
+    likeCount: t.likeCount,
+    thumbnailUrl: t.thumbnailUrl ?? t.covers[0] ?? null,
+    covers: t.covers,
   }));
   const formattedChallenges = activeChallenges.map((c) => ({
-    id: c.id, slug: c.slug, title: c.title, description: c.description, difficulty: c.difficulty,
-    material: c.material, targetMassG: c.targetMassG, drawingUrl: c.drawingSvgKey ? publicUrl(c.drawingSvgKey) : null,
+    id: c.id,
+    slug: c.slug,
+    title: c.title,
+    description: c.description,
+    difficulty: c.difficulty,
+    material: c.material,
+    targetMassG: c.targetMassG,
+    drawingUrl: c.drawingSvgKey ? publicUrl(c.drawingSvgKey) : null,
   }));
   const events: LandingCommunityData["events"] = [
     ...formattedThemes.filter((t) => t.submissionsOpen).slice(0, 2).map((t) => ({
-      id: `theme-${t.id}`, type: "theme" as const, badge: "Submissions Open", title: `${t.monthLabel}: ${t.title}`,
-      subtitle: `${t.count} published ${t.count === 1 ? "entry" : "entries"} · Share your render or 3D model`, href: `/gallery/${t.slug}`,
+      id: `theme-${t.id}`,
+      type: "theme" as const,
+      badge: "Submissions Open",
+      title: `${t.monthLabel}: ${t.title}`,
+      subtitle: `${t.count} published ${t.count === 1 ? "entry" : "entries"} · Share your render or 3D model`,
+      href: `/gallery/${t.slug}`,
     })),
     ...formattedChallenges.slice(0, 2).map((c) => ({
-      id: `challenge-${c.id}`, type: "challenge" as const, badge: "Live CAD Sprint", title: c.title,
-      subtitle: `${c.difficulty} · ${c.material} · Target ${Number(c.targetMassG).toFixed(0)} g`, href: `/challenges/${c.slug}`,
+      id: `challenge-${c.id}`,
+      type: "challenge" as const,
+      badge: "Live CAD Sprint",
+      title: c.title,
+      subtitle: `${c.difficulty} · ${c.material} · Target ${Number(c.targetMassG).toFixed(0)} g`,
+      href: `/challenges/${c.slug}`,
     })),
     ...recentVerified.map((run) => ({
-      id: `run-${run.id}`, type: "activity" as const, badge: "Verified Run", title: `${run.displayName} completed ${run.challengeTitle}`,
-      subtitle: "Verified mass & screen recording", href: `/challenges/${run.challengeSlug}`,
+      id: `run-${run.id}`,
+      type: "activity" as const,
+      badge: "Verified Run",
+      title: `${run.displayName} completed ${run.challengeTitle}`,
+      subtitle: "Verified mass & screen recording",
+      href: `/challenges/${run.challengeSlug}`,
     })),
   ];
   return {
-    leaders: standings.slice(0, 8).map((entry) => ({ rank: entry.rank, displayName: entry.displayName, points: entry.points,
-      challengesCompleted: entry.challengesCompleted, userId: entry.participantKey.startsWith("u:") ? entry.participantKey.slice(2) : null })),
-    challenges: formattedChallenges, themes: formattedThemes, events,
+    leaders: standings.slice(0, 8).map((entry) => ({
+      rank: entry.rank,
+      displayName: entry.displayName,
+      points: entry.points,
+      challengesCompleted: entry.challengesCompleted,
+      gallerySubmissions: entry.gallerySubmissions,
+      userId: entry.participantKey.startsWith("u:") ? entry.participantKey.slice(2) : null,
+    })),
+    challenges: formattedChallenges,
+    themes: formattedThemes,
+    events,
   };
 }
 

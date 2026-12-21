@@ -1,3 +1,4 @@
+import { Heart } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -22,6 +23,7 @@ async function ThemeContent({
     listThemeSubmissions(theme.id),
     getAdjacentThemes(theme.monthKey),
   ]);
+  const totalLikes = submissions.reduce((sum, s) => sum + s.likeCount, 0);
 
   return (
     <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
@@ -40,6 +42,20 @@ async function ThemeContent({
       <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
         {theme.description}
       </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
+          {submissions.length} {submissions.length === 1 ? "design" : "designs"}
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
+          <Heart
+            size={13}
+            aria-hidden="true"
+            className={totalLikes > 0 ? "fill-orange-500 text-orange-500" : "text-slate-400"}
+          />
+          <span className="tabular-nums">{totalLikes}</span>{" "}
+          {totalLikes === 1 ? "like" : "likes"}
+        </span>
+      </div>
       {theme.submissionsOpen && (
         <Link
           href="/gallery/submit"

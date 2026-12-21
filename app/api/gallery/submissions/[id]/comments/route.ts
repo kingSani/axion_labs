@@ -8,7 +8,12 @@ import { getCaller } from "@/lib/gallery/admin";
 import { isUuid } from "@/lib/gallery/keys";
 
 const commentSchema = z.object({
-  body: z.string().trim().min(2, "Comment is too short.").max(1000, "Max 1000 characters."),
+  body: z
+    .string()
+    .trim()
+    .min(2, "Comment is too short.")
+    .max(1000, "Max 1000 characters."),
+  parentId: z.string().uuid("Invalid parent comment.").nullable().optional(),
 });
 
 export async function POST(
@@ -37,14 +42,41 @@ export async function POST(
     .limit(1);
   if (!submission) return fail("Submission not found.", 404);
 
+  let resolvedParentId: string | null = null;
+  if (parsed.data.parentId) {
+    const [parent] = await db
+      .select({
+        id: galleryCommentsTable.id,
+        parentId: galleryCommentsTable.parentId,
+      })
+      .from(galleryCommentsTable)
+      .where(
+        and(
+          eq(galleryCommentsTable.id, parsed.data.parentId),
+          eq(galleryCommentsTable.submissionId, id),
+        ),
+      )
+      .limit(1);
+    if (!parent) return fail("Parent comment not found.", 404);
+    // Keep threads one level deep for clean readability on desktop and mobile.
+    resolvedParentId = parent.parentId ?? parent.id;
+  }
+
   const [created] = await db
     .insert(galleryCommentsTable)
-    .values({ submissionId: id, userId, authorName: name, body: parsed.data.body })
+    .values({
+      submissionId: id,
+      parentId: resolvedParentId,
+      userId,
+      authorName: name,
+      body: parsed.data.body,
+    })
     .returning();
 
   return NextResponse.json(
     {
       id: created.id,
+      parentId: created.parentId,
       userId: created.userId,
       authorName: created.authorName,
       body: created.body,

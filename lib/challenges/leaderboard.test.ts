@@ -4,8 +4,12 @@ import {
   buildGlobalLeaderboard,
   buildLeaderboard,
   formatElapsed,
+  GALLERY_FEATURED_BONUS_POINTS,
+  GALLERY_SUBMISSION_POINTS,
+  pointsForGallerySubmission,
   pointsForRank,
   type AttemptRecord,
+  type GallerySubmissionRecord,
 } from "./leaderboard";
 
 let counter = 0;
@@ -24,6 +28,21 @@ function attempt(overrides: Partial<AttemptRecord> = {}): AttemptRecord {
     massErrorPct: 0.5,
     flagged: false,
     reviewStatus: "none",
+    ...overrides,
+  };
+}
+
+function gallerySub(
+  overrides: Partial<GallerySubmissionRecord> = {},
+): GallerySubmissionRecord {
+  counter += 1;
+  return {
+    id: `g${counter}`,
+    userId: `creator${counter}`,
+    creatorName: `Creator ${counter}`,
+    featured: false,
+    publishedAt: "2026-11-10T10:00:00.000Z",
+    createdAt: "2026-11-09T10:00:00.000Z",
     ...overrides,
   };
 }
@@ -159,5 +178,61 @@ describe("global leaderboard", () => {
       board.map((e) => [e.participantKey, e.points, e.rank]),
       [["u:a", 280, 1], ["u:b", 180, 2]],
     );
+  });
+
+  it("awards gallery points retroactively including for gallery-only creators", () => {
+    assert.equal(pointsForGallerySubmission(false), GALLERY_SUBMISSION_POINTS);
+    assert.equal(
+      pointsForGallerySubmission(true),
+      GALLERY_SUBMISSION_POINTS + GALLERY_FEATURED_BONUS_POINTS,
+    );
+
+    const board = buildGlobalLeaderboard(
+      [
+        attempt({ challengeId: "c1", participantKey: "u:alice", elapsedMs: 20_000 }),
+      ],
+      {
+        gallerySubmissions: [
+          gallerySub({ userId: "alice", creatorName: "Alice", featured: false }),
+          gallerySub({ userId: "bob", creatorName: "Bob", featured: true }),
+          gallerySub({ userId: "bob", creatorName: "Bob", featured: false }),
+        ],
+      },
+    );
+
+    assert.deepEqual(
+      board.map((e) => [
+        e.participantKey,
+        e.points,
+        e.challengePoints,
+        e.galleryPoints,
+        e.gallerySubmissions,
+        e.rank,
+      ]),
+      [
+        ["u:alice", 125, 100, 25, 1, 1],
+        ["u:bob", 65, 0, 65, 2, 2],
+      ],
+    );
+  });
+
+  it("filters gallery submission points by month when period is month", () => {
+    const board = buildGlobalLeaderboard([], {
+      period: "month",
+      now: NOW,
+      gallerySubmissions: [
+        gallerySub({
+          userId: "old",
+          creatorName: "Old",
+          publishedAt: "2026-10-15T10:00:00.000Z",
+        }),
+        gallerySub({
+          userId: "recent",
+          creatorName: "Recent",
+          publishedAt: "2026-11-05T10:00:00.000Z",
+        }),
+      ],
+    });
+    assert.deepEqual(board.map((e) => e.participantKey), ["u:recent"]);
   });
 });

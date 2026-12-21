@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   index,
   integer,
@@ -339,6 +340,10 @@ export const galleryCommentsTable = pgTable(
     submissionId: uuid("submission_id")
       .notNull()
       .references(() => gallerySubmissionsTable.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id").references(
+      (): AnyPgColumn => galleryCommentsTable.id,
+      { onDelete: "cascade" },
+    ),
     userId: uuid("user_id").references(() => userInNeonAuth.id, {
       onDelete: "set null",
     }),
@@ -353,5 +358,6 @@ export const galleryCommentsTable = pgTable(
       table.submissionId,
       table.createdAt,
     ),
+    parentIdx: index("gallery_comments_parent_idx").on(table.parentId),
   }),
 );

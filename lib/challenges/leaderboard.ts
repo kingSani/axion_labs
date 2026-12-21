@@ -1,5 +1,5 @@
-// Pure leaderboard logic for modelling challenges. No I/O, no framework imports,
-// so it can be unit tested and reused on the server and in the UI.
+// Pure leaderboard logic for modelling challenges and community gallery points.
+// No I/O, no framework imports, so it can be unit tested and reused on the server and in the UI.
 
 export type AttemptStatus =
   | "pending"
@@ -30,6 +30,15 @@ export type AttemptRecord = {
   reviewStatus: ReviewStatus;
 };
 
+export type GallerySubmissionRecord = {
+  id: string;
+  userId: string;
+  creatorName: string;
+  featured: boolean;
+  publishedAt: Date | string | null;
+  createdAt: Date | string;
+};
+
 export type LeaderboardPeriod = "all" | "month";
 
 export type LeaderboardEntry = {
@@ -50,9 +59,21 @@ export type GlobalEntry = {
   displayName: string;
   isGuest: boolean;
   points: number;
+  challengePoints: number;
+  galleryPoints: number;
   challengesCompleted: number;
+  gallerySubmissions: number;
   totalElapsedMs: number;
 };
+
+/** Points awarded per published gallery submission (retroactively applied to all published entries). */
+export const GALLERY_SUBMISSION_POINTS = 25;
+/** Bonus points awarded when a published gallery submission is featured. */
+export const GALLERY_FEATURED_BONUS_POINTS = 15;
+
+export function pointsForGallerySubmission(featured: boolean): number {
+  return GALLERY_SUBMISSION_POINTS + (featured ? GALLERY_FEATURED_BONUS_POINTS : 0);
+}
 
 const toMs = (value: Date | string | null): number =>
   value === null ? Number.POSITIVE_INFINITY : new Date(value).getTime();
@@ -95,9 +116,13 @@ export function startOfMonthUtc(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-function inPeriod(a: AttemptRecord, period: LeaderboardPeriod, now: Date): boolean {
+function inPeriod(
+  timestamp: Date | string | null,
+  period: LeaderboardPeriod,
+  now: Date,
+): boolean {
   if (period === "all") return true;
-  return toMs(a.submittedAt) >= startOfMonthUtc(now).getTime();
+  return toMs(timestamp) >= startOfMonthUtc(now).getTime();
 }
 
 /** Keep only each participant's single best eligible attempt. */
@@ -124,7 +149,7 @@ export function buildLeaderboard(
   const { period = "all", now = new Date() } = options;
 
   const eligible = attempts.filter(
-    (a) => isEligible(a) && inPeriod(a, period, now),
+    (a) => isEligible(a) && inPeriod(a.submittedAt, period, now),
   );
   const ordered = bestAttemptPerParticipant(eligible).sort(compareAttempts);
 
@@ -161,13 +186,21 @@ export function pointsForRank(rank: number): number {
 }
 
 /**
- * Global leaderboard: sum of points from each challenge's leaderboard.
- * Tie tests: more points, then more challenges completed, then lower total time.
+ * Global leaderboard: sum of points from each challenge's leaderboard PLUS
+ * points for published gallery submissions (retroactively counting all published designs).
+ * Tie tests: more points, then more challenges completed, then more gallery submissions,
+ * then lower total challenge time.
  */
 export function buildGlobalLeaderboard(
   attempts: AttemptRecord[],
-  options: { period?: LeaderboardPeriod; now?: Date } = {},
+  options: {
+    period?: LeaderboardPeriod;
+    now?: Date;
+    gallerySubmissions?: GallerySubmissionRecord[];
+  } = {},
 ): GlobalEntry[] {
+  const { period = "all", now = new Date(), gallerySubmissions = [] } = options;
+
   const byChallenge = new Map<string, AttemptRecord[]>();
   for (const a of attempts) {
     const list = byChallenge.get(a.challengeId) ?? [];
@@ -177,26 +210,56 @@ export function buildGlobalLeaderboard(
 
   const totals = new Map<string, Omit<GlobalEntry, "rank">>();
   for (const list of byChallenge.values()) {
-    for (const entry of buildLeaderboard(list, options)) {
+    for (const entry of buildLeaderboard(list, { period, now })) {
       const current = totals.get(entry.participantKey) ?? {
         participantKey: entry.participantKey,
         displayName: entry.displayName,
         isGuest: entry.isGuest,
         points: 0,
+        challengePoints: 0,
+        galleryPoints: 0,
         challengesCompleted: 0,
+        gallerySubmissions: 0,
         totalElapsedMs: 0,
       };
-      current.points += pointsForRank(entry.rank);
+      const earned = pointsForRank(entry.rank);
+      current.points += earned;
+      current.challengePoints += earned;
       current.challengesCompleted += 1;
       current.totalElapsedMs += entry.elapsedMs;
       totals.set(entry.participantKey, current);
     }
   }
 
+  for (const submission of gallerySubmissions) {
+    if (!submission.userId) continue;
+    const timestamp = submission.publishedAt ?? submission.createdAt;
+    if (!inPeriod(timestamp, period, now)) continue;
+
+    const participantKey = `u:${submission.userId}`;
+    const current = totals.get(participantKey) ?? {
+      participantKey,
+      displayName: submission.creatorName,
+      isGuest: false,
+      points: 0,
+      challengePoints: 0,
+      galleryPoints: 0,
+      challengesCompleted: 0,
+      gallerySubmissions: 0,
+      totalElapsedMs: 0,
+    };
+    const earned = pointsForGallerySubmission(submission.featured);
+    current.points += earned;
+    current.galleryPoints += earned;
+    current.gallerySubmissions += 1;
+    totals.set(participantKey, current);
+  }
+
   const ordered = [...totals.values()].sort(
     (a, b) =>
       b.points - a.points ||
       b.challengesCompleted - a.challengesCompleted ||
+      b.gallerySubmissions - a.gallerySubmissions ||
       a.totalElapsedMs - b.totalElapsedMs,
   );
 
@@ -207,6 +270,7 @@ export function buildGlobalLeaderboard(
       previous &&
       previous.points === row.points &&
       previous.challengesCompleted === row.challengesCompleted &&
+      previous.gallerySubmissions === row.gallerySubmissions &&
       previous.totalElapsedMs === row.totalElapsedMs;
     result.push({ ...row, rank: sameAsPrevious ? previous.rank : index + 1 });
   });

@@ -1,3 +1,4 @@
+import { Heart } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -45,50 +46,62 @@ export default async function CommunitySection() {
                   </h3>
                 </div>
                 <span className="text-xs font-medium text-slate-500">
-                  All-time points
+                  Challenges + Gallery points
                 </span>
               </div>
 
               {leaders.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-500">
-                  No verified challenge runs yet. Start a challenge to claim #1.
+                  No verified runs or published designs yet. Join a challenge or
+                  submit to the gallery to claim #1.
                 </p>
               ) : (
                 <ol className="mt-5 divide-y divide-slate-200/70 dark:divide-slate-800">
-                  {leaders.map((leader) => (
-                    <li
-                      key={`${leader.rank}-${leader.displayName}`}
-                      className="flex items-center justify-between gap-4 py-3.5"
-                    >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <span className="w-7 font-mono text-sm font-bold text-orange-500">
-                          #{leader.rank}
-                        </span>
-                        <div className="min-w-0">
-                          {leader.userId ? (
-                            <Link
-                              href={`/creators/${leader.userId}`}
-                              className="block truncate text-sm font-semibold hover:text-orange-500"
-                            >
-                              {leader.displayName}
-                            </Link>
-                          ) : (
-                            <span className="block truncate text-sm font-semibold">
-                              {leader.displayName}
-                            </span>
-                          )}
-                          <p className="text-xs text-slate-500">
-                            {leader.challengesCompleted} challenge
-                            {leader.challengesCompleted === 1 ? "" : "s"}{" "}
-                            verified
-                          </p>
+                  {leaders.map((leader) => {
+                    const details: string[] = [];
+                    if (leader.challengesCompleted > 0) {
+                      details.push(
+                        `${leader.challengesCompleted} challenge${leader.challengesCompleted === 1 ? "" : "s"} verified`,
+                      );
+                    }
+                    if (leader.gallerySubmissions > 0) {
+                      details.push(
+                        `${leader.gallerySubmissions} gallery ${leader.gallerySubmissions === 1 ? "design" : "designs"}`,
+                      );
+                    }
+                    return (
+                      <li
+                        key={`${leader.rank}-${leader.displayName}`}
+                        className="flex items-center justify-between gap-4 py-3.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span className="w-7 font-mono text-sm font-bold text-orange-500">
+                            #{leader.rank}
+                          </span>
+                          <div className="min-w-0">
+                            {leader.userId ? (
+                              <Link
+                                href={`/creators/${leader.userId}`}
+                                className="block truncate text-sm font-semibold hover:text-orange-500"
+                              >
+                                {leader.displayName}
+                              </Link>
+                            ) : (
+                              <span className="block truncate text-sm font-semibold">
+                                {leader.displayName}
+                              </span>
+                            )}
+                            <p className="text-xs text-slate-500">
+                              {details.join(" · ") || "Community builder"}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <span className="font-mono text-sm font-bold tabular-nums">
-                        {leader.points} pts
-                      </span>
-                    </li>
-                  ))}
+                        <span className="font-mono text-sm font-bold tabular-nums">
+                          {leader.points} pts
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </div>
@@ -280,10 +293,20 @@ export default async function CommunitySection() {
                   <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
                     {theme.description}
                   </p>
-                  <p className="mt-auto pt-5 text-xs font-semibold text-slate-500">
-                    {theme.count} published{" "}
-                    {theme.count === 1 ? "entry" : "entries"} →
-                  </p>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-5 text-xs font-semibold text-slate-500">
+                    <span>
+                      {theme.count} published{" "}
+                      {theme.count === 1 ? "entry" : "entries"} →
+                    </span>
+                    <span className="inline-flex items-center gap-1 tabular-nums text-slate-600 dark:text-slate-300">
+                      <Heart
+                        size={13}
+                        aria-hidden="true"
+                        className={theme.likeCount > 0 ? "fill-orange-500 text-orange-500" : "text-slate-400"}
+                      />
+                      {theme.likeCount}
+                    </span>
+                  </div>
                 </div>
               </Link>
             ))}

@@ -17,7 +17,7 @@ import { INVALIDATING_FLAGS } from "@/lib/challenges/constants";
 import { getGlobalLeaderboard } from "@/lib/challenges/queries";
 import { formatElapsed } from "@/lib/challenges/leaderboard";
 import { isUuid } from "@/lib/gallery/keys";
-import { toCard } from "@/lib/gallery/queries";
+import { getLikeCountsBySubmissionIds, toCard } from "@/lib/gallery/queries";
 
 async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
   await connection();
@@ -70,6 +70,10 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
     getGlobalLeaderboard("all"),
   ]);
 
+  const likesMap = await getLikeCountsBySubmissionIds(
+    submissions.map(({ submission }) => submission.id),
+  );
+
   const attempts = attemptRows
     .filter((attempt) =>
       attempt.flags.every(
@@ -121,7 +125,11 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {submissions.map(({ submission, themeSlug }) => (
-              <SubmissionCard key={submission.id} themeSlug={themeSlug} {...toCard(submission)} />
+              <SubmissionCard
+                key={submission.id}
+                themeSlug={themeSlug}
+                {...toCard(submission, likesMap.get(submission.id) ?? 0)}
+              />
             ))}
           </div>
         )}

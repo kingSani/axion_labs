@@ -8,6 +8,7 @@ import { challengesTable } from "@/db/schema";
 import Headers from "@/app/components/Headers";
 import ChallengeAttempt from "@/app/components/challenges/ChallengeAttempt";
 import ChallengeDrawing from "@/app/components/challenges/ChallengeDrawing";
+import { InfoPopover } from "@/app/components/challenges/ChallengeExplainer";
 import LeaderboardTable from "@/app/components/challenges/LeaderboardTable";
 import { getChallengeLeaderboard } from "@/lib/challenges/queries";
 import { publicUrl } from "@/lib/gallery/keys";
@@ -44,10 +45,17 @@ async function ChallengeContent({
       <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
         {challenge.description}
       </p>
-      <p className="mt-3 text-sm font-semibold text-slate-600 capitalize dark:text-slate-300">
-        {challenge.difficulty} · {challenge.material} · density{" "}
-        {Number(challenge.densityGCm3)} g/cm³
-      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+        <span className="capitalize">
+          {challenge.difficulty} · {challenge.material} · density{" "}
+          {Number(challenge.densityGCm3)} g/cm³
+        </span>
+        <InfoPopover
+          label="Explain material density calculation"
+          title="Mass = Volume × Density"
+          body={`Set your CAD units to millimetres and export a closed (watertight) STL. We compute volume in cm³ and multiply by ${Number(challenge.densityGCm3)} g/cm³ to check if you hit within ±${Number(challenge.tolerancePct)}% of target mass.`}
+        />
+      </div>
 
       <ChallengeDrawing
         title={challenge.title}

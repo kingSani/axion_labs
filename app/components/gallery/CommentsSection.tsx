@@ -1,11 +1,13 @@
 "use client";
 
+import { CornerDownRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
 export type GalleryComment = {
   id: string;
+  parentId: string | null;
   userId: string | null;
   authorName: string;
   body: string;
@@ -28,6 +30,30 @@ export default function CommentsSection({
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyingToName, setReplyingToName] = useState<string>("");
+  const [replyBody, setReplyBody] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+  const [replyError, setReplyError] = useState("");
+
+  const { topLevel, repliesByParent } = useMemo(() => {
+    const byId = new Set(comments.map((c) => c.id));
+    const roots: GalleryComment[] = [];
+    const replyMap = new Map<string, GalleryComment[]>();
+
+    for (const comment of comments) {
+      if (comment.parentId && byId.has(comment.parentId)) {
+        const list = replyMap.get(comment.parentId) ?? [];
+        list.push(comment);
+        replyMap.set(comment.parentId, list);
+      } else {
+        roots.push(comment);
+      }
+    }
+
+    return { topLevel: roots, repliesByParent: replyMap };
+  }, [comments]);
 
   async function postComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,6 +78,43 @@ export default function CommentsSection({
     }
   }
 
+  function startReply(rootCommentId: string, targetAuthorName: string, prefillMention: boolean) {
+    setReplyingToId(rootCommentId);
+    setReplyingToName(targetAuthorName);
+    setReplyError("");
+    setReplyBody(prefillMention ? `@${targetAuthorName} ` : "");
+  }
+
+  function cancelReply() {
+    setReplyingToId(null);
+    setReplyingToName("");
+    setReplyBody("");
+    setReplyError("");
+  }
+
+  async function postReply(event: FormEvent<HTMLFormElement>, parentId: string) {
+    event.preventDefault();
+    if (replyBody.trim().length < 2 || replyBusy) return;
+
+    setReplyBusy(true);
+    setReplyError("");
+    try {
+      const response = await fetch(`/api/gallery/submissions/${submissionId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: replyBody, parentId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not post reply.");
+      setComments((current) => [...current, result as GalleryComment]);
+      cancelReply();
+    } catch (cause) {
+      setReplyError(cause instanceof Error ? cause.message : "Could not post reply.");
+    } finally {
+      setReplyBusy(false);
+    }
+  }
+
   async function deleteComment(commentId: string) {
     setError("");
     try {
@@ -61,7 +124,14 @@ export default function CommentsSection({
       );
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error ?? "Could not delete comment.");
-      setComments((current) => current.filter((comment) => comment.id !== commentId));
+      setComments((current) =>
+        current.filter(
+          (comment) => comment.id !== commentId && comment.parentId !== commentId,
+        ),
+      );
+      if (replyingToId === commentId) {
+        cancelReply();
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete comment.");
     }
@@ -112,25 +182,42 @@ export default function CommentsSection({
         </p>
       ) : (
         <ul className="mt-6 divide-y divide-slate-100 dark:divide-slate-800">
-          {comments.map((comment) => {
+          {topLevel.map((comment) => {
             const canDelete = viewerIsAdmin || (!!viewerUserId && comment.userId === viewerUserId);
+            const replies = repliesByParent.get(comment.id) ?? [];
+            const isReplyingHere = replyingToId === comment.id;
+
             return (
-              <li key={comment.id} className="py-4 first:pt-0 last:pb-0">
+              <li key={comment.id} className="py-5 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    {comment.userId ? (
-                      <Link href={`/creators/${comment.userId}`} className="text-sm font-semibold hover:text-orange-500">
-                        {comment.authorName}
-                      </Link>
-                    ) : (
-                      <span className="text-sm font-semibold">{comment.authorName}</span>
-                    )}
-                    <time dateTime={comment.createdAt} className="ml-2 text-xs text-slate-400">
-                      {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(comment.createdAt))}
-                    </time>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      {comment.userId ? (
+                        <Link href={`/creators/${comment.userId}`} className="text-sm font-semibold hover:text-orange-500">
+                          {comment.authorName}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-semibold">{comment.authorName}</span>
+                      )}
+                      <time dateTime={comment.createdAt} className="text-xs text-slate-400">
+                        {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(comment.createdAt))}
+                      </time>
+                    </div>
                     <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       {comment.body}
                     </p>
+                    {viewerUserId && (
+                      <div className="mt-2.5 flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => startReply(comment.id, comment.authorName, false)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"
+                        >
+                          <CornerDownRight size={13} aria-hidden="true" />
+                          Reply
+                        </button>
+                      </div>
+                    )}
                   </div>
                   {canDelete && (
                     <button
@@ -142,6 +229,104 @@ export default function CommentsSection({
                     </button>
                   )}
                 </div>
+
+                {/* Threaded replies */}
+                {replies.length > 0 && (
+                  <ul className="mt-4 space-y-3 border-l-2 border-slate-200 pl-4 sm:ml-4 sm:pl-5 dark:border-slate-800">
+                    {replies.map((reply) => {
+                      const canDeleteReply =
+                        viewerIsAdmin || (!!viewerUserId && reply.userId === viewerUserId);
+                      return (
+                        <li key={reply.id} className="rounded-2xl bg-slate-50/80 p-3.5 dark:bg-slate-950/50">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-x-2">
+                                {reply.userId ? (
+                                  <Link href={`/creators/${reply.userId}`} className="text-xs font-semibold hover:text-orange-500 sm:text-sm">
+                                    {reply.authorName}
+                                  </Link>
+                                ) : (
+                                  <span className="text-xs font-semibold sm:text-sm">{reply.authorName}</span>
+                                )}
+                                <time dateTime={reply.createdAt} className="text-[11px] text-slate-400">
+                                  {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(reply.createdAt))}
+                                </time>
+                              </div>
+                              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                                {reply.body}
+                              </p>
+                              {viewerUserId && (
+                                <button
+                                  type="button"
+                                  onClick={() => startReply(comment.id, reply.authorName, true)}
+                                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"
+                                >
+                                  <CornerDownRight size={12} aria-hidden="true" />
+                                  Reply
+                                </button>
+                              )}
+                            </div>
+                            {canDeleteReply && (
+                              <button
+                                type="button"
+                                onClick={() => void deleteComment(reply.id)}
+                                className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {/* Inline reply composer */}
+                {isReplyingHere && viewerUserId && (
+                  <form
+                    onSubmit={(event) => void postReply(event, comment.id)}
+                    className="mt-4 space-y-2.5 border-l-2 border-orange-300 pl-4 sm:ml-4 sm:pl-5 dark:border-orange-500/40"
+                  >
+                    <label
+                      htmlFor={`reply-${comment.id}`}
+                      className="block text-xs font-semibold text-slate-500 dark:text-slate-400"
+                    >
+                      Replying to {replyingToName}
+                    </label>
+                    <textarea
+                      id={`reply-${comment.id}`}
+                      rows={2}
+                      value={replyBody}
+                      onChange={(event) => setReplyBody(event.target.value)}
+                      maxLength={1000}
+                      autoFocus
+                      placeholder={`Write a reply to ${replyingToName}…`}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-orange-500 dark:border-slate-700 dark:bg-slate-950"
+                    />
+                    {replyError && (
+                      <p role="alert" className="text-xs font-semibold text-rose-600">
+                        {replyError}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={replyBusy || replyBody.trim().length < 2}
+                        className="rounded-full bg-orange-500 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-orange-600 disabled:opacity-50"
+                      >
+                        {replyBusy ? "Posting…" : "Post reply"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelReply}
+                        className="rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
               </li>
             );
           })}

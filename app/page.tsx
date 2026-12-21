@@ -9,7 +9,7 @@ import TeamSection from "./components/TeamSection";
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <main className="min-h-screen overflow-x-clip bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Navigation */}
       <Suspense fallback={null}>
         <Headers />

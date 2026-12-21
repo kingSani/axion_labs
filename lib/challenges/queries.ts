@@ -1,11 +1,17 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { attemptsTable, challengesTable } from "@/db/schema";
+import {
+  attemptsTable,
+  challengesTable,
+  gallerySubmissionsTable,
+  userInNeonAuth,
+} from "@/db/schema";
 import {
   buildGlobalLeaderboard,
   buildLeaderboard,
   type AttemptRecord,
+  type GallerySubmissionRecord,
   type LeaderboardPeriod,
 } from "./leaderboard";
 import { INVALIDATING_FLAGS } from "./constants";
@@ -58,6 +64,38 @@ async function verifiedRecords(challengeId?: string) {
   return rows.map((row) => toRecord(row.attempt));
 }
 
+async function publishedGalleryRecords(): Promise<GallerySubmissionRecord[]> {
+  const rows = await db
+    .select({
+      id: gallerySubmissionsTable.id,
+      userId: gallerySubmissionsTable.userId,
+      creatorName: gallerySubmissionsTable.creatorName,
+      userName: userInNeonAuth.name,
+      featured: gallerySubmissionsTable.featured,
+      publishedAt: gallerySubmissionsTable.publishedAt,
+      createdAt: gallerySubmissionsTable.createdAt,
+    })
+    .from(gallerySubmissionsTable)
+    .leftJoin(userInNeonAuth, eq(gallerySubmissionsTable.userId, userInNeonAuth.id))
+    .where(
+      and(
+        eq(gallerySubmissionsTable.status, "published"),
+        isNotNull(gallerySubmissionsTable.userId),
+      ),
+    );
+
+  return rows
+    .filter((row): row is typeof row & { userId: string } => Boolean(row.userId))
+    .map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      creatorName: row.userName?.trim() || row.creatorName,
+      featured: row.featured,
+      publishedAt: row.publishedAt,
+      createdAt: row.createdAt,
+    }));
+}
+
 export async function getChallengeLeaderboard(
   challengeId: string,
   period: LeaderboardPeriod = "all",
@@ -66,5 +104,9 @@ export async function getChallengeLeaderboard(
 }
 
 export async function getGlobalLeaderboard(period: LeaderboardPeriod = "all") {
-  return buildGlobalLeaderboard(await verifiedRecords(), { period });
+  const [attempts, gallerySubmissions] = await Promise.all([
+    verifiedRecords(),
+    publishedGalleryRecords(),
+  ]);
+  return buildGlobalLeaderboard(attempts, { period, gallerySubmissions });
 }
