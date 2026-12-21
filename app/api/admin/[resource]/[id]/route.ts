@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { db } from "@/db";
 import {
   adminRolesTable,
@@ -23,6 +23,10 @@ import {
   quoteUpdateSchema,
   themeSchema,
 } from "@/lib/admin/validation";
+import {
+  notifyChallengeReviewed,
+  notifyGalleryModerated,
+} from "@/lib/email/notifications";
 import { isUuid } from "@/lib/gallery/keys";
 import { chunkKey, deleteObject } from "@/lib/storage-r2";
 
@@ -106,6 +110,13 @@ export async function PATCH(request: Request, context: Params) {
   if (resource === "gallery") {
     const parsed = galleryUpdateSchema.safeParse(body);
     if (!parsed.success) return response("Choose a valid moderation action.");
+    const [existing] = await db
+      .select({ status: gallerySubmissionsTable.status })
+      .from(gallerySubmissionsTable)
+      .where(eq(gallerySubmissionsTable.id, id))
+      .limit(1);
+    if (!existing) return response("Submission not found.", 404);
+
     const [updated] = await db.update(gallerySubmissionsTable).set({
       ...(parsed.data.status === undefined ? {} : {
         status: parsed.data.status,
@@ -117,18 +128,62 @@ export async function PATCH(request: Request, context: Params) {
       ...(parsed.data.tools === undefined ? {} : { tools: parsed.data.tools }),
       ...(parsed.data.tags === undefined ? {} : { tags: parsed.data.tags }),
     }).where(eq(gallerySubmissionsTable.id, id)).returning();
-    return updated ? NextResponse.json(updated) : response("Submission not found.", 404);
+    if (!updated) return response("Submission not found.", 404);
+
+    const nextStatus = parsed.data.status;
+    if (
+      nextStatus &&
+      nextStatus !== existing.status &&
+      (nextStatus === "published" || nextStatus === "rejected")
+    ) {
+      after(() =>
+        notifyGalleryModerated({
+          userId: updated.userId,
+          creatorName: updated.creatorName,
+          submissionTitle: updated.title,
+          themeId: updated.themeId,
+          status: nextStatus,
+        }),
+      );
+    }
+
+    return NextResponse.json(updated);
   }
   if (resource === "attempts") {
     const parsed = attemptReviewSchema.safeParse(body);
     if (!parsed.success) return response("Choose a valid video review status.");
+    const [existing] = await db
+      .select({ reviewStatus: attemptsTable.reviewStatus })
+      .from(attemptsTable)
+      .where(and(eq(attemptsTable.id, id), eq(attemptsTable.status, "verified")))
+      .limit(1);
+    if (!existing) return response("Verified attempt not found.", 404);
+
     const [updated] = await db.update(attemptsTable).set({
       reviewStatus: parsed.data.reviewStatus,
       reviewedBy: parsed.data.reviewStatus === "none" ? null : actor.userId,
       reviewedAt: parsed.data.reviewStatus === "none" ? null : new Date(),
     })
       .where(and(eq(attemptsTable.id, id), eq(attemptsTable.status, "verified"))).returning();
-    return updated ? NextResponse.json(updated) : response("Verified attempt not found.", 404);
+    if (!updated) return response("Verified attempt not found.", 404);
+
+    const nextReview = parsed.data.reviewStatus;
+    if (
+      nextReview !== existing.reviewStatus &&
+      (nextReview === "approved" || nextReview === "rejected")
+    ) {
+      after(() =>
+        notifyChallengeReviewed({
+          userId: updated.userId,
+          displayName: updated.displayName,
+          challengeId: updated.challengeId,
+          elapsedMs: updated.elapsedMs,
+          reviewStatus: nextReview,
+        }),
+      );
+    }
+
+    return NextResponse.json(updated);
   }
   if (resource === "team" && actor.role === "admin") {
     const parsed = body as { role?: unknown } | null;

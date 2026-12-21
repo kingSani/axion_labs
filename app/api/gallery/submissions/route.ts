@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { and, count, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { galleryThemesTable, gallerySubmissionsTable } from "@/db/schema";
 import { fail } from "@/lib/challenges/http";
+import { notifyGallerySubmitted } from "@/lib/email/notifications";
 import { getCaller } from "@/lib/gallery/admin";
 import { MAX_IMAGE_BYTES, MAX_MODEL_BYTES, MAX_SUBMISSIONS_PER_THEME } from "@/lib/gallery/constants";
 import { isImageKey, isModelKey, modelFormatOf, ownsKey } from "@/lib/gallery/keys";
@@ -65,6 +66,16 @@ export async function POST(request: Request) {
       modelFormat: input.modelKey ? modelFormatOf(input.modelKey) : null,
     })
     .returning({ id: gallerySubmissionsTable.id });
+
+  after(() =>
+    notifyGallerySubmitted({
+      userId,
+      creatorName: name,
+      submissionTitle: input.title,
+      themeTitle: theme.title,
+      themeSlug: theme.slug,
+    }),
+  );
 
   return NextResponse.json({ id: created.id, status: "pending" }, { status: 201 });
 }

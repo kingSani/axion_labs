@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -7,6 +7,7 @@ import { isUuid, loadOwnedAttempt } from "@/lib/challenges/attempts";
 import { fail } from "@/lib/challenges/http";
 import { MODEL_UPLOAD_GRACE_MS } from "@/lib/challenges/constants";
 import { checkMass, computeMass, MAX_STL_BYTES, StlError } from "@/lib/challenges/stl-mass";
+import { notifyChallengeSubmitted } from "@/lib/email/notifications";
 
 function addFlag(type: string, detail?: string) {
   const entry = [{ type, at: new Date().toISOString(), detail }];
@@ -25,11 +26,29 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     return fail("This attempt is not waiting for a model.", 409);
   }
 
+  let loadedChallenge: { title: string; slug: string } | null = null;
+
   const reject = async (message: string, flag: string, extra: Partial<typeof attemptsTable.$inferInsert> = {}) => {
     await db
       .update(attemptsTable)
       .set({ status: "rejected", flags: addFlag(flag, message), ...extra })
       .where(and(eq(attemptsTable.id, id), eq(attemptsTable.status, "submitted")));
+
+    if (attempt.userId) {
+      after(() =>
+        notifyChallengeSubmitted({
+          userId: attempt.userId,
+          displayName: attempt.displayName,
+          challengeId: attempt.challengeId,
+          challengeTitle: loadedChallenge?.title,
+          challengeSlug: loadedChallenge?.slug,
+          status: "rejected",
+          elapsedMs: attempt.elapsedMs,
+          rejectReason: message,
+        }),
+      );
+    }
+
     return NextResponse.json({ status: "rejected", error: message }, { status: 422 });
   };
 
@@ -54,6 +73,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     .where(eq(challengesTable.id, attempt.challengeId))
     .limit(1);
   if (!challenge) return fail("Challenge not found.", 404);
+  loadedChallenge = { title: challenge.title, slug: challenge.slug };
 
   let result;
   try {
@@ -90,23 +110,45 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     );
   }
 
+  const finalStatus = check.valid ? "verified" : "rejected";
+  const submittedMassG = result.massG.toFixed(3);
+  const massErrorPct = check.errorPct.toFixed(3);
+
   await db
     .update(attemptsTable)
     .set({
-      status: check.valid ? "verified" : "rejected",
+      status: finalStatus,
       massValid: check.valid,
-      submittedMassG: result.massG.toFixed(3),
-      massErrorPct: check.errorPct.toFixed(3),
+      submittedMassG,
+      massErrorPct,
       modelFileHash: hash,
     })
     .where(and(eq(attemptsTable.id, id), eq(attemptsTable.status, "submitted")));
 
+  after(() =>
+    notifyChallengeSubmitted({
+      userId: attempt.userId,
+      displayName: attempt.displayName,
+      challengeId: attempt.challengeId,
+      challengeTitle: challenge.title,
+      challengeSlug: challenge.slug,
+      status: finalStatus,
+      elapsedMs: attempt.elapsedMs,
+      submittedMassG,
+      targetMassG: target.toFixed(3),
+      errorPct: massErrorPct,
+      rejectReason: check.valid
+        ? undefined
+        : `Submitted mass (${submittedMassG} g) was outside the ±${challenge.tolerancePct}% tolerance around ${target.toFixed(3)} g (${massErrorPct}% error).`,
+    }),
+  );
+
   return NextResponse.json({
-    status: check.valid ? "verified" : "rejected",
+    status: finalStatus,
     valid: check.valid,
-    massG: Number(result.massG.toFixed(3)),
+    massG: Number(submittedMassG),
     targetMassG: target,
-    errorPct: Number(check.errorPct.toFixed(3)),
+    errorPct: Number(massErrorPct),
     tolerancePct: Number(challenge.tolerancePct),
     elapsedMs: attempt.elapsedMs,
   });

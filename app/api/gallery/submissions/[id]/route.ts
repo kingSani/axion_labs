@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { gallerySubmissionsTable } from "@/db/schema";
 import { fail } from "@/lib/challenges/http";
+import { notifyGalleryModerated } from "@/lib/email/notifications";
 import { getCaller } from "@/lib/gallery/admin";
 import { isUuid } from "@/lib/gallery/keys";
 import { moderationSchema } from "@/lib/gallery/validation";
@@ -19,6 +20,13 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
   if (!parsed.success) return fail("Invalid request.", 400);
   const { status, featured } = parsed.data;
 
+  const [existing] = await db
+    .select({ status: gallerySubmissionsTable.status })
+    .from(gallerySubmissionsTable)
+    .where(eq(gallerySubmissionsTable.id, id))
+    .limit(1);
+  if (!existing) return fail("Submission not found.", 404);
+
   const [updated] = await db
     .update(gallerySubmissionsTable)
     .set({
@@ -26,9 +34,38 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
       ...(featured === undefined ? {} : { featured }),
     })
     .where(eq(gallerySubmissionsTable.id, id))
-    .returning({ id: gallerySubmissionsTable.id, status: gallerySubmissionsTable.status, featured: gallerySubmissionsTable.featured });
+    .returning({
+      id: gallerySubmissionsTable.id,
+      status: gallerySubmissionsTable.status,
+      featured: gallerySubmissionsTable.featured,
+      userId: gallerySubmissionsTable.userId,
+      creatorName: gallerySubmissionsTable.creatorName,
+      title: gallerySubmissionsTable.title,
+      themeId: gallerySubmissionsTable.themeId,
+    });
   if (!updated) return fail("Submission not found.", 404);
-  return NextResponse.json(updated);
+
+  if (
+    status &&
+    status !== existing.status &&
+    (status === "published" || status === "rejected")
+  ) {
+    after(() =>
+      notifyGalleryModerated({
+        userId: updated.userId,
+        creatorName: updated.creatorName,
+        submissionTitle: updated.title,
+        themeId: updated.themeId,
+        status,
+      }),
+    );
+  }
+
+  return NextResponse.json({
+    id: updated.id,
+    status: updated.status,
+    featured: updated.featured,
+  });
 }
 
 // Owners (and moderators) can remove a submission; its files are deleted from R2.
