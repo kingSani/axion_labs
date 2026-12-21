@@ -168,14 +168,14 @@ export function ChallengesWelcomePopup() {
           label="Explain target mass and tolerance"
           triggerText="Target mass & ±%"
           title="How mass verification works"
-          body="Axion measures the closed volume of your uploaded GLB and multiplies it by the challenge material's density. Land within the ± tolerance to get verified."
+          body="Axion measures the closed volume of your uploaded STL and multiplies it by the challenge material's density. Land within the ± tolerance to get verified."
         />
 
         <InfoPopover
           label="Explain screen recording and timing"
           triggerText="Recording & timer"
           title="Fair server-side timing"
-          body="Your timer starts on our server once entire-screen sharing is confirmed and stops the moment you submit your GLB. Recordings stay private to moderators."
+          body="Your timer starts on our server once entire-screen sharing is confirmed and stops the moment you submit your STL. Recordings stay private to moderators."
         />
 
         <InfoPopover
@@ -220,11 +220,11 @@ export function ChallengesWelcomePopup() {
             </div>
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
               <p className="font-mono text-xs font-bold text-orange-500">
-                02 · Model &amp; export GLB
+                02 · Model &amp; export STL
               </p>
               <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
                 Build the part in mm to hit the target mass within the ±
-                tolerance, then export a watertight GLB.
+                tolerance, then export a watertight STL.
               </p>
             </div>
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
