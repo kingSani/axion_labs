@@ -46,7 +46,7 @@ export default async function CommunitySection() {
                   </h3>
                 </div>
                 <span className="text-xs font-medium text-slate-500">
-                  Challenges + Gallery points
+                  Challenges + Gallery
                 </span>
               </div>
 
@@ -96,9 +96,6 @@ export default async function CommunitySection() {
                             </p>
                           </div>
                         </div>
-                        <span className="font-mono text-sm font-bold tabular-nums">
-                          {leader.points} pts
-                        </span>
                       </li>
                     );
                   })}

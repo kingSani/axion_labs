@@ -56,6 +56,7 @@ export type AccountTab =
   | "overview"
   | "challenges"
   | "gallery"
+  | "help"
   | "orders"
   | "transactions"
   | "settings";

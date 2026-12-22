@@ -5,7 +5,6 @@ import type {
   EvaluatedBadge,
   LevelTone,
 } from "@/lib/badges";
-import { EXTRUDE_LEGEND_PRESTIGE_POINTS } from "@/lib/badges";
 
 const LEVEL_TONE_STYLES: Record<LevelTone, string> = {
   slate:
@@ -100,9 +99,7 @@ export function LevelProgressCard({
             </p>
           ) : (
             <p className="mt-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-              {profile.unlockedViaPrestige
-                ? "Max rank · Prestige unlock"
-                : "Max rank achieved"}
+              Max rank achieved
             </p>
           )}
         </div>
@@ -119,16 +116,6 @@ export function LevelProgressCard({
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        {nextLevel?.id === "extrude-legend" && (
-          <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-            Prestige shortcut: unlock{" "}
-            <strong className="font-semibold text-slate-700 dark:text-slate-200">
-              Extrude Legend
-            </strong>{" "}
-            early at {EXTRUDE_LEGEND_PRESTIGE_POINTS.toLocaleString()} pts with a
-            #1 challenge finish and a featured gallery design.
-          </p>
-        )}
       </div>
     </div>
   );

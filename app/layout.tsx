@@ -25,7 +25,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Axion Labs",
   description:
-    "Axion Labs is an engineering and 3D CAD community featuring timed modelling challenges, live leaderboards, monthly design galleries, and collaborative engineering builds.",
+    "Axion Labs is a community for people who love designing, building, and bringing ideas to life through engineering and technology. From 3D CAD modelling and design challenges to collaborative projects and creative experimentation, we're creating a space where builders can learn, share their work, challenge themselves, and grow alongside others. Whether you're just getting started or already have experience, there's room for you to create, contribute, and keep improving. Think. Design. Build. Share.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

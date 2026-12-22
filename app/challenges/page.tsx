@@ -5,18 +5,11 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { challengesTable } from "@/db/schema";
 import Headers from "@/app/components/Headers";
-import {
-  ChallengesWelcomePopup,
-  InfoPopover,
-} from "@/app/components/challenges/ChallengeExplainer";
+import { ChallengesWelcomePopup } from "@/app/components/challenges/ChallengeExplainer";
 import { getGlobalLeaderboard } from "@/lib/challenges/queries";
 import {
   formatElapsed,
-  GALLERY_FEATURED_BONUS_POINTS,
-  GALLERY_SUBMISSION_POINTS,
 } from "@/lib/challenges/leaderboard";
-import { getLevelForPoints } from "@/lib/badges";
-import { LevelPill } from "@/app/components/badges/BadgeShowcase";
 
 export const metadata = {
   title: "Modelling Challenges | Axion Labs",
@@ -81,17 +74,7 @@ async function ChallengeList() {
       <aside className="h-fit rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold tracking-tight">Overall standings</h2>
-          <InfoPopover
-            label="Explain overall standings points"
-            title="Combined points breakdown"
-            body={`Challenge ranks earn 100 pts (1st), 80 (2nd), 65 (3rd), tapering to 5 pts. Every published gallery submission also earns +${GALLERY_SUBMISSION_POINTS} pts (+${GALLERY_FEATURED_BONUS_POINTS} bonus if featured), including past submissions.`}
-            align="right"
-          />
         </div>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Challenges (100 / 80 / 65…) + Gallery (+{GALLERY_SUBMISSION_POINTS} pts
-          per published design, +{GALLERY_FEATURED_BONUS_POINTS} featured).
-        </p>
         {global.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
             No results yet.
@@ -135,14 +118,8 @@ async function ChallengeList() {
                         Guest
                       </span>
                     )}
-                    {!entry.isGuest && (
-                      <span className="mt-1 block">
-                        <LevelPill level={getLevelForPoints(entry.points)} compact />
-                      </span>
-                    )}
                   </span>
                   <span className="text-right text-sm font-bold tabular-nums">
-                    {entry.points} pts
                     {breakdownParts.length > 0 && (
                       <span className="block font-mono text-[10px] font-normal text-slate-500">
                         {breakdownParts.join(" · ")}

@@ -6,8 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  Box,
-  CreditCard,
+  CircleHelp,
   Images,
   LayoutDashboard,
   LogOut,
@@ -26,22 +25,19 @@ import type {
 import OverviewTab from "./overview/OverviewTab";
 import ChallengesTab from "./challenges/ChallengesTab";
 import GalleryTab from "./gallery/GalleryTab";
-import OrdersTab from "./orders/OrdersTab";
-import TransactionsTab from "./transactions/TransactionsTab";
 import SettingsTab from "./settings/SettingsTab";
+import HelpTab from "./help/HelpTab";
 
 const nav: { id: AccountTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "challenges", label: "Challenges", icon: Trophy },
   { id: "gallery", label: "Gallery", icon: Images },
-  { id: "orders", label: "Orders", icon: Box },
-  { id: "transactions", label: "Transactions", icon: CreditCard },
+  { id: "help", label: "Help", icon: CircleHelp },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
 export default function AccountDashboard({
   user,
-  orders,
   attempts,
   submissions,
   communityStats,
@@ -151,14 +147,12 @@ export default function AccountDashboard({
                 : nav.find((item) => item.id === tab)?.label}
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Track your challenges, gallery submissions, orders, and account
-              preferences.
+              Track your challenges, gallery submissions, and account preferences.
             </p>
           </div>
           {tab === "overview" && (
             <OverviewTab
               user={user}
-              orders={orders}
               attempts={attempts}
               submissions={submissions}
               communityStats={communityStats}
@@ -169,8 +163,7 @@ export default function AccountDashboard({
             <ChallengesTab attempts={attempts} stats={communityStats} />
           )}
           {tab === "gallery" && <GalleryTab submissions={submissions} />}
-          {tab === "orders" && <OrdersTab orders={orders} />}
-          {tab === "transactions" && <TransactionsTab orders={orders} />}
+          {tab === "help" && <HelpTab profile={communityStats.badgeProfile} />}
           {tab === "settings" && <SettingsTab user={user} />}
         </section>
       </div>

@@ -102,6 +102,7 @@ export async function getUserBadgeProfile(
     db
       .select({
         id: gallerySubmissionsTable.id,
+        themeId: gallerySubmissionsTable.themeId,
         featured: gallerySubmissionsTable.featured,
         modelKey: gallerySubmissionsTable.modelKey,
         tools: gallerySubmissionsTable.tools,
@@ -233,6 +234,10 @@ export async function getUserBadgeProfile(
     hasRandomisedChallenge,
     hasAdvancedChallenge,
     publishedSubmissionsCount: publishedSubmissions.length,
+    // Published gallery submissions are the repository's persisted design records.
+    publishedDesignsCount: new Set(publishedSubmissions.map((s) => s.id)).size,
+    // Each distinct gallery theme or verified challenge is one participation.
+    qualifyingThemeCount: new Set(publishedSubmissions.map((s) => s.themeId)).size + verifiedChallengeIds.size,
     featuredSubmissionsCount: publishedSubmissions.filter((s) => s.featured).length,
     interactiveModelCount: publishedSubmissions.filter((s) => Boolean(s.modelKey))
       .length,

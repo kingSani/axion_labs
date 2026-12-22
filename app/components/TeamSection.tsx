@@ -77,10 +77,12 @@ export default function TeamSection() {
           Meet the team behind{" "}
           <span className="text-orange-500">Axion Engineering Labs</span>
         </h2>
-        <p className="mt-5 leading-8 text-slate-600 dark:text-slate-400">
-          We are a team of builders, engineers, and product thinkers turning
-          digital designs into real-world hardware.
-        </p>
+        <div className="mt-5 space-y-4 leading-8 text-slate-600 dark:text-slate-400">
+          <p>Axion Labs is a community for people who love designing, building, and bringing ideas to life through engineering and technology.</p>
+          <p>From 3D CAD modelling and design challenges to collaborative projects and creative experimentation, we're creating a space where builders can learn, share their work, challenge themselves, and grow alongside others.</p>
+          <p>Whether you're just getting started or already have experience, there's room for you to create, contribute, and keep improving.</p>
+          <p className="font-semibold text-orange-500">Think. Design. Build. Share.</p>
+        </div>
       </div>
 
       <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

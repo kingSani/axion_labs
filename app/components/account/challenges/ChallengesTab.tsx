@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, CheckCircle2, Trophy } from "lucide-react";
+import { CheckCircle2, Trophy } from "lucide-react";
 import { formatElapsed } from "@/lib/challenges/leaderboard";
 import type { AccountAttempt, AccountCommunityStats } from "../types";
 import { formatDate } from "../utilities";
@@ -22,11 +22,6 @@ export default function ChallengesTab({
           label="Global rank"
           value={stats.globalRank ? `#${stats.globalRank}` : "Unranked"}
           icon={<Trophy size={19} />}
-        />
-        <StatCard
-          label="Leaderboard points"
-          value={`${stats.points} pts`}
-          icon={<Award size={19} />}
         />
         <StatCard
           label="Challenges completed"

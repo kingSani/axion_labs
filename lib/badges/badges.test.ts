@@ -5,7 +5,7 @@ import {
   computeConsecutiveMonthStreak,
   countDistinctTools,
   evaluateBuilderProfile,
-  getLevelForPoints,
+  evaluateRank,
   type BuilderBadgeMetrics,
 } from "./index";
 
@@ -39,34 +39,26 @@ function emptyMetrics(
 }
 
 describe("Builder progression levels", () => {
-  it("starts at Origin Point and climbs through Extrude Legend", () => {
-    assert.equal(getLevelForPoints(0).title, "Origin Point");
-    assert.equal(getLevelForPoints(25).title, "Sketch Novice");
-    assert.equal(getLevelForPoints(100).title, "Fully Constrained");
-    assert.equal(getLevelForPoints(250).title, "Revolve Builder");
-    assert.equal(getLevelForPoints(500).title, "Loft Artisan");
-    assert.equal(getLevelForPoints(1000).title, "Assembly Architect");
-    assert.equal(getLevelForPoints(2000).title, "Parametric Master");
-    assert.equal(getLevelForPoints(3500).title, "Extrude Legend");
+  it("uses the eight rank thresholds with all achievements satisfied", () => {
+    for (const [points, title] of [[0, "New Arrival"], [25, "Spark Starter"], [100, "Forge Builder"], [250, "Iron Maker"], [500, "Steel Artisan"], [1500, "Foundry Master"], [3500, "Reactor Elite"], [7500, "Extrude Legend"]] as const) {
+      assert.equal(evaluateRank(emptyMetrics({ points, publishedDesignsCount: 50, qualifyingThemeCount: 3, publishedSubmissionsCount: 20, featuredSubmissionsCount: 20, podiumCount: 5, firstPlaceCount: 2, legendVerified: true })).title, title);
+    }
     assert.equal(BUILDER_LEVELS[BUILDER_LEVELS.length - 1].title, "Extrude Legend");
   });
 
-  it("unlocks Extrude Legend via the prestige path at 2,500+ pts with #1 finish and featured design", () => {
-    const withoutPrestige = evaluateBuilderProfile(
-      emptyMetrics({ points: 2600, firstPlaceCount: 1, featuredSubmissionsCount: 0 }),
-    );
-    assert.equal(withoutPrestige.level.id, "parametric-master");
-    assert.equal(withoutPrestige.unlockedViaPrestige, false);
-
-    const withPrestige = evaluateBuilderProfile(
-      emptyMetrics({ points: 2600, firstPlaceCount: 1, featuredSubmissionsCount: 1 }),
-    );
-    assert.equal(withPrestige.level.id, "extrude-legend");
-    assert.equal(withPrestige.unlockedViaPrestige, true);
-    assert.equal(withPrestige.progressPct, 100);
-    assert.ok(
-      withPrestige.unlockedBadges.some((b) => b.id === "extrude-legend-crest"),
-    );
+  it("withholds gated ranks when any requirement is missing", () => {
+    const foundry = { points: 1500, publishedDesignsCount: 10, qualifyingThemeCount: 3, publishedSubmissionsCount: 5 };
+    for (const missing of [{ publishedDesignsCount: 9 }, { qualifyingThemeCount: 2 }, { publishedSubmissionsCount: 4 }]) {
+      assert.equal(evaluateRank(emptyMetrics({ ...foundry, ...missing })).level, 5);
+    }
+    const reactor = { points: 3500, publishedDesignsCount: 25, qualifyingThemeCount: 3, publishedSubmissionsCount: 10, podiumCount: 3 };
+    for (const missing of [{ publishedDesignsCount: 24 }, { podiumCount: 2 }, { publishedSubmissionsCount: 9 }]) {
+      assert.ok(evaluateRank(emptyMetrics({ ...reactor, ...missing })).level < 7);
+    }
+    const legend = { points: 7500, publishedDesignsCount: 50, qualifyingThemeCount: 3, publishedSubmissionsCount: 20, featuredSubmissionsCount: 20, podiumCount: 5, firstPlaceCount: 2, legendVerified: true };
+    for (const missing of [{ publishedDesignsCount: 49 }, { podiumCount: 4 }, { featuredSubmissionsCount: 19 }, { firstPlaceCount: 1 }, { legendVerified: false }]) {
+      assert.ok(evaluateRank(emptyMetrics({ ...legend, ...missing })).level < 8);
+    }
   });
 
   it("computes progress toward the next level accurately", () => {

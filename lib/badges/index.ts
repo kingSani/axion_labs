@@ -30,18 +30,13 @@ export type BuilderLevel = {
   tone: LevelTone;
 };
 
-/**
- * 8-tier CAD-workflow progression ladder.
- * Extrude Legend can be unlocked either at 3,500+ points OR via the prestige path:
- * 2,500+ points with at least one #1 challenge finish and one featured gallery design.
- */
-export const EXTRUDE_LEGEND_PRESTIGE_POINTS = 2500;
+/** Eight community ranks, ordered by minimum points. */
 
 export const BUILDER_LEVELS: readonly BuilderLevel[] = [
   {
     level: 1,
     id: "origin-point",
-    title: "Origin Point",
+    title: "New Arrival",
     minPoints: 0,
     tagline: "New member stepping into the Axion workspace.",
     tone: "slate",
@@ -49,7 +44,7 @@ export const BUILDER_LEVELS: readonly BuilderLevel[] = [
   {
     level: 2,
     id: "sketch-novice",
-    title: "Sketch Novice",
+    title: "Spark Starter",
     minPoints: 25,
     tagline: "First published design or verified CAD sprint.",
     tone: "sky",
@@ -57,7 +52,7 @@ export const BUILDER_LEVELS: readonly BuilderLevel[] = [
   {
     level: 3,
     id: "fully-constrained",
-    title: "Fully Constrained",
+    title: "Forge Builder",
     minPoints: 100,
     tagline: "Consistent builder making regular marks on the board.",
     tone: "emerald",
@@ -65,7 +60,7 @@ export const BUILDER_LEVELS: readonly BuilderLevel[] = [
   {
     level: 4,
     id: "revolve-builder",
-    title: "Revolve Builder",
+    title: "Iron Maker",
     minPoints: 250,
     tagline: "Multi-challenge and multi-theme contributor.",
     tone: "teal",
@@ -73,7 +68,7 @@ export const BUILDER_LEVELS: readonly BuilderLevel[] = [
   {
     level: 5,
     id: "loft-artisan",
-    title: "Loft Artisan",
+    title: "Steel Artisan",
     minPoints: 500,
     tagline: "High-craft designer active across challenges and gallery.",
     tone: "indigo",
@@ -81,16 +76,16 @@ export const BUILDER_LEVELS: readonly BuilderLevel[] = [
   {
     level: 6,
     id: "assembly-architect",
-    title: "Assembly Architect",
-    minPoints: 1000,
+    title: "Foundry Master",
+    minPoints: 1500,
     tagline: "Veteran community builder with a deep track record.",
     tone: "violet",
   },
   {
     level: 7,
     id: "parametric-master",
-    title: "Parametric Master",
-    minPoints: 2000,
+    title: "Reactor Elite",
+    minPoints: 3500,
     tagline: "Elite CAD specialist standing right beneath the crown.",
     tone: "orange",
   },
@@ -98,7 +93,7 @@ export const BUILDER_LEVELS: readonly BuilderLevel[] = [
     level: 8,
     id: "extrude-legend",
     title: "Extrude Legend",
-    minPoints: 3500,
+    minPoints: 7500,
     tagline: "The pinnacle rank of Axion Engineering Labs.",
     tone: "legend",
   },
@@ -138,6 +133,9 @@ export type BuilderBadgeMetrics = {
   hasAdvancedChallenge: boolean;
   // Community gallery
   publishedSubmissionsCount: number;
+  publishedDesignsCount?: number;
+  qualifyingThemeCount?: number;
+  legendVerified?: boolean;
   featuredSubmissionsCount: number;
   interactiveModelCount: number;
   consecutiveThemeMonths: number;
@@ -159,10 +157,22 @@ export type BuilderBadgeProfile = {
   nextLevel: BuilderLevel | null;
   pointsToNextLevel: number;
   progressPct: number;
+  nextRequirements: string[];
   unlockedViaPrestige: boolean;
   unlockedBadges: EvaluatedBadge[];
   lockedBadges: EvaluatedBadge[];
 };
+
+export const RANK_REQUIREMENTS = [
+  "Join Axion Labs.",
+  "Make your first meaningful contribution.",
+  "Develop consistent community participation.",
+  "Consistently create and share work.",
+  "Demonstrate craftsmanship and creativity.",
+  "10 published designs, 3 distinct themes or challenges, and 5 approved gallery contributions.",
+  "25 published designs, 3 verified podium finishes, and 10 approved gallery contributions.",
+  "50 published designs, 5 verified podium finishes, 20 featured gallery contributions, 2 verified first places, and admin verification.",
+] as const;
 
 export const BADGE_DEFINITIONS: readonly BadgeDefinition[] = [
   // Prestige
@@ -170,7 +180,7 @@ export const BADGE_DEFINITIONS: readonly BadgeDefinition[] = [
     id: "extrude-legend-crest",
     name: "Extrude Legend",
     description:
-      "Reach 3,500+ points, or 2,500+ points with a #1 challenge finish and a featured gallery design.",
+      "Reach 7,500 points, publish 50 designs, earn 5 podiums and 2 first places, feature 20 gallery designs and receive admin verification.",
     category: "prestige",
     rarity: "legendary",
   },
@@ -313,18 +323,18 @@ export const BADGE_DEFINITIONS: readonly BadgeDefinition[] = [
   },
 ] as const;
 
-/** Lightweight points-only level lookup (useful for compact leaderboard rows). */
-export function getLevelForPoints(points: number): BuilderLevel {
-  const safePoints = Math.max(0, Number.isFinite(points) ? points : 0);
-  let current = BUILDER_LEVELS[0];
-  for (const level of BUILDER_LEVELS) {
-    if (safePoints >= level.minPoints) {
-      current = level;
-    } else {
-      break;
-    }
-  }
-  return current;
+/** Evaluate each rank against its own requirements. */
+export function evaluateRank(metrics: BuilderBadgeMetrics): BuilderLevel {
+  const points = Number.isFinite(metrics.points) ? Math.max(0, metrics.points) : 0;
+  const eligible = [
+    true, true, true, true, true,
+    (metrics.publishedDesignsCount ?? 0) >= 10 && (metrics.qualifyingThemeCount ?? 0) >= 3 && metrics.publishedSubmissionsCount >= 5,
+    (metrics.publishedDesignsCount ?? 0) >= 25 && metrics.podiumCount >= 3 && metrics.publishedSubmissionsCount >= 10,
+    (metrics.publishedDesignsCount ?? 0) >= 50 && metrics.podiumCount >= 5 && metrics.featuredSubmissionsCount >= 20 && metrics.firstPlaceCount >= 2 && metrics.legendVerified === true,
+  ];
+  return [...BUILDER_LEVELS].reverse().find((level) =>
+    points >= level.minPoints && eligible[level.level - 1],
+  ) ?? BUILDER_LEVELS[0];
 }
 
 /** Longest streak of consecutive "YYYY-MM" month keys. */
@@ -370,17 +380,8 @@ export function evaluateBuilderProfile(
   metrics: BuilderBadgeMetrics,
 ): BuilderBadgeProfile {
   const safePoints = Math.max(0, Number.isFinite(metrics.points) ? metrics.points : 0);
-  const legendLevel = BUILDER_LEVELS[BUILDER_LEVELS.length - 1];
-
-  const unlockedLegendViaPoints = safePoints >= legendLevel.minPoints;
-  const unlockedLegendViaPrestige =
-    !unlockedLegendViaPoints &&
-    safePoints >= EXTRUDE_LEGEND_PRESTIGE_POINTS &&
-    metrics.firstPlaceCount >= 1 &&
-    metrics.featuredSubmissionsCount >= 1;
-
-  const isExtrudeLegend = unlockedLegendViaPoints || unlockedLegendViaPrestige;
-  const level = isExtrudeLegend ? legendLevel : getLevelForPoints(safePoints);
+  const level = evaluateRank(metrics);
+  const isExtrudeLegend = level.level === 8;
   const levelIndex = BUILDER_LEVELS.findIndex((item) => item.id === level.id);
   const nextLevel =
     levelIndex >= 0 && levelIndex < BUILDER_LEVELS.length - 1
@@ -399,9 +400,7 @@ export function evaluateBuilderProfile(
   const evaluations: Record<string, { unlocked: boolean; detail?: string }> = {
     "extrude-legend-crest": {
       unlocked: isExtrudeLegend,
-      detail: unlockedLegendViaPrestige
-        ? "Unlocked via Prestige Path"
-        : isExtrudeLegend
+      detail: isExtrudeLegend
           ? `${safePoints} pts`
           : undefined,
     },
@@ -527,8 +526,33 @@ export function evaluateBuilderProfile(
     nextLevel,
     pointsToNextLevel,
     progressPct,
-    unlockedViaPrestige: unlockedLegendViaPrestige,
+    nextRequirements: nextLevel ? [
+      ...(pointsToNextLevel > 0 ? [`${pointsToNextLevel} more points`] : []),
+      ...(nextLevel.level >= 6 ? rankAchievementRequirements(nextLevel.level, metrics) : []),
+    ] : [],
+    unlockedViaPrestige: false,
     unlockedBadges: evaluated.filter((b) => b.unlocked),
     lockedBadges: evaluated.filter((b) => !b.unlocked),
   };
+}
+
+function rankAchievementRequirements(level: number, metrics: BuilderBadgeMetrics): string[] {
+  const remaining: string[] = [];
+  const need = (count: number, target: number, label: string) => {
+    if (count < target) remaining.push(`${target - count} more ${label}`);
+  };
+  need(metrics.publishedDesignsCount ?? 0, level === 6 ? 10 : level === 7 ? 25 : 50, "published designs");
+  if (level === 6) {
+    need(metrics.qualifyingThemeCount ?? 0, 3, "distinct themes or challenges");
+    need(metrics.publishedSubmissionsCount, 5, "approved contributions");
+  } else if (level === 7) {
+    need(metrics.podiumCount, 3, "verified podium finishes");
+    need(metrics.publishedSubmissionsCount, 10, "approved contributions");
+  } else {
+    need(metrics.podiumCount, 5, "verified podium finishes");
+    need(metrics.featuredSubmissionsCount, 20, "featured contributions");
+    need(metrics.firstPlaceCount, 2, "verified first places");
+    if (!metrics.legendVerified) remaining.push("Admin verification");
+  }
+  return remaining;
 }

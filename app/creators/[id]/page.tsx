@@ -19,7 +19,7 @@ import { formatElapsed } from "@/lib/challenges/leaderboard";
 import { isUuid } from "@/lib/gallery/keys";
 import { getLikeCountsBySubmissionIds, toCard } from "@/lib/gallery/queries";
 import { getUserBadgeProfile } from "@/lib/badges/queries";
-import { BadgeGrid, LevelPill, LevelProgressCard } from "@/app/components/badges/BadgeShowcase";
+import { LevelPill } from "@/app/components/badges/BadgeShowcase";
 
 async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
   await connection();
@@ -101,7 +101,7 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
             </div>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {standing
-                ? `Global Rank #${standing.rank} · ${standing.points} pts · ${standing.challengesCompleted} challenge${standing.challengesCompleted === 1 ? "" : "s"}`
+                ? `Global Rank #${standing.rank} · ${standing.challengesCompleted} challenge${standing.challengesCompleted === 1 ? "" : "s"}`
                 : "Axion Labs Community Member"}
               {" · "}
               {submissions.length} published design{submissions.length === 1 ? "" : "s"}
@@ -123,13 +123,6 @@ async function CreatorContent({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </div>
 
-      <section className="mt-8 space-y-5">
-        <LevelProgressCard profile={badgeProfile} />
-        <div className="rounded-3xl bg-white p-5 shadow-sm sm:p-6 dark:bg-slate-900">
-          <h2 className="mb-4 text-lg font-semibold tracking-tight">Earned badges</h2>
-          <BadgeGrid unlockedBadges={badgeProfile.unlockedBadges} />
-        </div>
-      </section>
 
       <section className="mt-10">
         <h2 className="text-xl font-semibold tracking-tight">Published designs</h2>
