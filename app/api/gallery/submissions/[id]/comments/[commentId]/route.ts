@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { galleryCommentsTable } from "@/db/schema";
@@ -25,12 +25,30 @@ export async function DELETE(
       ),
     )
     .limit(1);
-  if (!comment || (comment.userId !== caller.userId && !caller.isAdmin)) {
+
+  if (!comment) {
     return fail("Comment not found.", 404);
   }
+  if (comment.userId !== caller.userId) {
+    return fail("You can only delete your own comments.", 403);
+  }
 
-  await db
+  // Explicitly remove both the comment and any replies under it (also backed by ON DELETE CASCADE).
+  const deleted = await db
     .delete(galleryCommentsTable)
-    .where(eq(galleryCommentsTable.id, commentId));
-  return NextResponse.json({ deleted: true });
+    .where(
+      and(
+        eq(galleryCommentsTable.submissionId, id),
+        or(
+          eq(galleryCommentsTable.id, commentId),
+          eq(galleryCommentsTable.parentId, commentId),
+        ),
+      ),
+    )
+    .returning({ id: galleryCommentsTable.id });
+
+  return NextResponse.json({
+    deleted: true,
+    deletedIds: deleted.map((row) => row.id),
+  });
 }

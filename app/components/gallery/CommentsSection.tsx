@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerDownRight } from "lucide-react";
+import { CornerDownRight, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
@@ -18,17 +18,17 @@ export default function CommentsSection({
   submissionId,
   initialComments,
   viewerUserId,
-  viewerIsAdmin,
 }: {
   submissionId: string;
   initialComments: GalleryComment[];
   viewerUserId: string | null;
-  viewerIsAdmin: boolean;
+  viewerIsAdmin?: boolean;
 }) {
   const pathname = usePathname();
   const [comments, setComments] = useState(initialComments);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -115,7 +115,14 @@ export default function CommentsSection({
     }
   }
 
-  async function deleteComment(commentId: string) {
+  async function deleteComment(commentId: string, replyCount = 0) {
+    const confirmMessage =
+      replyCount > 0
+        ? `Delete this comment and its ${replyCount} ${replyCount === 1 ? "reply" : "replies"}?`
+        : "Delete this comment?";
+    if (!window.confirm(confirmMessage)) return;
+
+    setDeletingId(commentId);
     setError("");
     try {
       const response = await fetch(
@@ -134,6 +141,8 @@ export default function CommentsSection({
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete comment.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -183,50 +192,51 @@ export default function CommentsSection({
       ) : (
         <ul className="mt-6 divide-y divide-slate-100 dark:divide-slate-800">
           {topLevel.map((comment) => {
-            const canDelete = viewerIsAdmin || (!!viewerUserId && comment.userId === viewerUserId);
+            const canDelete = Boolean(viewerUserId) && comment.userId === viewerUserId;
             const replies = repliesByParent.get(comment.id) ?? [];
             const isReplyingHere = replyingToId === comment.id;
 
             return (
               <li key={comment.id} className="py-5 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2">
-                      {comment.userId ? (
-                        <Link href={`/creators/${comment.userId}`} className="text-sm font-semibold hover:text-orange-500">
-                          {comment.authorName}
-                        </Link>
-                      ) : (
-                        <span className="text-sm font-semibold">{comment.authorName}</span>
-                      )}
-                      <time dateTime={comment.createdAt} className="text-xs text-slate-400">
-                        {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(comment.createdAt))}
-                      </time>
-                    </div>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                      {comment.body}
-                    </p>
-                    {viewerUserId && (
-                      <div className="mt-2.5 flex items-center gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    {comment.userId ? (
+                      <Link href={`/creators/${comment.userId}`} className="text-sm font-semibold hover:text-orange-500">
+                        {comment.authorName}
+                      </Link>
+                    ) : (
+                      <span className="text-sm font-semibold">{comment.authorName}</span>
+                    )}
+                    <time dateTime={comment.createdAt} className="text-xs text-slate-400">
+                      {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(comment.createdAt))}
+                    </time>
+                  </div>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {comment.body}
+                  </p>
+                  {viewerUserId && (
+                    <div className="mt-2.5 flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => startReply(comment.id, comment.authorName, false)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"
+                      >
+                        <CornerDownRight size={12} aria-hidden="true" />
+                        Reply
+                      </button>
+                      {canDelete && (
                         <button
                           type="button"
-                          onClick={() => startReply(comment.id, comment.authorName, false)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"
+                          onClick={() => void deleteComment(comment.id, replies.length)}
+                          disabled={deletingId === comment.id}
+                          aria-label="Delete comment"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition hover:text-rose-600 disabled:opacity-50 dark:text-slate-500 dark:hover:text-rose-400"
                         >
-                          <CornerDownRight size={13} aria-hidden="true" />
-                          Reply
+                          <Trash2 size={11} aria-hidden="true" />
+                          {deletingId === comment.id ? "Deleting…" : "Delete"}
                         </button>
-                      </div>
-                    )}
-                  </div>
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => void deleteComment(comment.id)}
-                      className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                    >
-                      Delete
-                    </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -235,45 +245,48 @@ export default function CommentsSection({
                   <ul className="mt-4 space-y-3 border-l-2 border-slate-200 pl-4 sm:ml-4 sm:pl-5 dark:border-slate-800">
                     {replies.map((reply) => {
                       const canDeleteReply =
-                        viewerIsAdmin || (!!viewerUserId && reply.userId === viewerUserId);
+                        Boolean(viewerUserId) && reply.userId === viewerUserId;
                       return (
                         <li key={reply.id} className="rounded-2xl bg-slate-50/80 p-3.5 dark:bg-slate-950/50">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-x-2">
-                                {reply.userId ? (
-                                  <Link href={`/creators/${reply.userId}`} className="text-xs font-semibold hover:text-orange-500 sm:text-sm">
-                                    {reply.authorName}
-                                  </Link>
-                                ) : (
-                                  <span className="text-xs font-semibold sm:text-sm">{reply.authorName}</span>
-                                )}
-                                <time dateTime={reply.createdAt} className="text-[11px] text-slate-400">
-                                  {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(reply.createdAt))}
-                                </time>
-                              </div>
-                              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                                {reply.body}
-                              </p>
-                              {viewerUserId && (
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2">
+                              {reply.userId ? (
+                                <Link href={`/creators/${reply.userId}`} className="text-xs font-semibold hover:text-orange-500 sm:text-sm">
+                                  {reply.authorName}
+                                </Link>
+                              ) : (
+                                <span className="text-xs font-semibold sm:text-sm">{reply.authorName}</span>
+                              )}
+                              <time dateTime={reply.createdAt} className="text-[11px] text-slate-400">
+                                {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(reply.createdAt))}
+                              </time>
+                            </div>
+                            <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                              {reply.body}
+                            </p>
+                            {viewerUserId && (
+                              <div className="mt-2 flex items-center gap-4">
                                 <button
                                   type="button"
                                   onClick={() => startReply(comment.id, reply.authorName, true)}
-                                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-orange-500 dark:text-slate-400"
                                 >
                                   <CornerDownRight size={12} aria-hidden="true" />
                                   Reply
                                 </button>
-                              )}
-                            </div>
-                            {canDeleteReply && (
-                              <button
-                                type="button"
-                                onClick={() => void deleteComment(reply.id)}
-                                className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                              >
-                                Delete
-                              </button>
+                                {canDeleteReply && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void deleteComment(reply.id, 0)}
+                                    disabled={deletingId === reply.id}
+                                    aria-label="Delete reply"
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition hover:text-rose-600 disabled:opacity-50 dark:text-slate-500 dark:hover:text-rose-400"
+                                  >
+                                    <Trash2 size={11} aria-hidden="true" />
+                                    {deletingId === reply.id ? "Deleting…" : "Delete"}
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                         </li>
