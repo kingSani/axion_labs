@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Headers from "@/app/components/Headers";
+import ShareButton from "@/app/components/ShareButton";
 import SubmissionCard from "@/app/components/gallery/SubmissionCard";
 import { monthLabel } from "@/lib/gallery/keys";
 import {
@@ -56,14 +57,22 @@ async function ThemeContent({
           {totalLikes === 1 ? "like" : "likes"}
         </span> */}
       </div>
-      {theme.submissionsOpen && (
-        <Link
-          href="/gallery/submit"
-          className="mt-5 inline-flex rounded-full bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
-        >
-          Submit to this theme
-        </Link>
-      )}
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {theme.submissionsOpen && (
+          <Link
+            href="/gallery/submit"
+            className="inline-flex rounded-full bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+          >
+            Submit to this theme
+          </Link>
+        )}
+        <ShareButton
+          title={`${monthLabel(theme.monthKey)}: ${theme.title} — Axion Labs`}
+          text={theme.description}
+          path={`/gallery/${theme.slug}`}
+          label="Share theme"
+        />
+      </div>
 
       {submissions.length === 0 ? (
         <p className="mt-12 text-sm text-slate-500 dark:text-slate-400">

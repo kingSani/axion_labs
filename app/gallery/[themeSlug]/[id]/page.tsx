@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Headers from "@/app/components/Headers";
+import ShareButton from "@/app/components/ShareButton";
 import SubmissionCard from "@/app/components/gallery/SubmissionCard";
 import CommentsSection from "@/app/components/gallery/CommentsSection";
 import LikeButton from "@/app/components/gallery/LikeButton";
@@ -125,12 +126,18 @@ async function SubmissionContent({
         </aside>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 flex flex-wrap items-center gap-3">
         <LikeButton
           submissionId={s.id}
           initialCount={engagement.likeCount}
           initialLiked={engagement.likedByViewer}
           signedIn={Boolean(caller.userId)}
+        />
+        <ShareButton
+          title={`${s.title} by ${s.creatorName} — Axion Labs Gallery`}
+          text={s.description}
+          path={`/gallery/${theme.slug}/${s.id}`}
+          label="Share design"
         />
       </div>
 

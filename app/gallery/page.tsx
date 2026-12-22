@@ -38,7 +38,11 @@ async function ThemeGrid() {
           <Heart
             size={13}
             aria-hidden="true"
-            className={totalLikes > 0 ? "fill-orange-500 text-orange-500" : "text-slate-400"}
+            className={
+              totalLikes > 0
+                ? "fill-orange-500 text-orange-500"
+                : "text-slate-400"
+            }
           />
           <span className="tabular-nums">{totalLikes}</span>{" "}
           {totalLikes === 1 ? "community like" : "community likes"}
@@ -48,7 +52,10 @@ async function ThemeGrid() {
         </span>
       </div>
 
-      <div id="themes" className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div
+        id="themes"
+        className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+      >
         {themes.map((t) => (
           <Link
             key={t.id}
@@ -101,7 +108,7 @@ async function ThemeGrid() {
                   {t.count} {t.count === 1 ? "design" : "designs"}
                   {t.submissionsOpen && " · open for submissions"}
                 </p>
-                <span
+                {/* <span
                   className="inline-flex items-center gap-1 font-semibold tabular-nums text-slate-600 dark:text-slate-300"
                   aria-label={`${t.likeCount} ${t.likeCount === 1 ? "like" : "likes"}`}
                 >
@@ -111,7 +118,7 @@ async function ThemeGrid() {
                     className={t.likeCount > 0 ? "fill-orange-500 text-orange-500" : "text-slate-400"}
                   />
                   {t.likeCount}
-                </span>
+                </span> */}
               </div>
             </div>
           </Link>

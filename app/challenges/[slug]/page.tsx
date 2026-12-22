@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { challengesTable } from "@/db/schema";
 import Headers from "@/app/components/Headers";
+import ShareButton from "@/app/components/ShareButton";
 import ChallengeAttempt from "@/app/components/challenges/ChallengeAttempt";
 import ChallengeDrawing from "@/app/components/challenges/ChallengeDrawing";
 import { InfoPopover } from "@/app/components/challenges/ChallengeExplainer";
@@ -54,6 +55,15 @@ async function ChallengeContent({
           label="Explain material density calculation"
           title="Mass = Volume × Density"
           body={`Set your CAD units to millimetres and export a closed (watertight) STL. We compute volume in cm³ and multiply by ${Number(challenge.densityGCm3)} g/cm³ to check if you hit within ±${Number(challenge.tolerancePct)}% of target mass.`}
+        />
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <ShareButton
+          title={`${challenge.title} — Axion Labs CAD Challenge`}
+          text={challenge.description}
+          path={`/challenges/${challenge.slug}`}
+          label="Share challenge"
         />
       </div>
 
