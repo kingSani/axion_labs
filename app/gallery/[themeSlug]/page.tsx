@@ -46,7 +46,7 @@ async function ThemeContent({
         <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
           {submissions.length} {submissions.length === 1 ? "design" : "designs"}
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
+        {/* <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
           <Heart
             size={13}
             aria-hidden="true"
@@ -54,7 +54,7 @@ async function ThemeContent({
           />
           <span className="tabular-nums">{totalLikes}</span>{" "}
           {totalLikes === 1 ? "like" : "likes"}
-        </span>
+        </span> */}
       </div>
       {theme.submissionsOpen && (
         <Link
