@@ -52,21 +52,34 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
         }),
       });
       const presigned = await presign.json();
-      if (!presign.ok) throw new Error(presigned.error ?? "Could not start the upload.");
+      if (!presign.ok)
+        throw new Error(presigned.error ?? "Could not start the upload.");
 
-      const uploads = presigned.uploads as { kind: "image" | "model"; key: string; uploadUrl: string; contentType: string }[];
+      const uploads = presigned.uploads as {
+        kind: "image" | "model";
+        key: string;
+        uploadUrl: string;
+        contentType: string;
+      }[];
       const imageSlots = uploads.filter((u) => u.kind === "image");
       const modelSlot = uploads.find((u) => u.kind === "model");
 
       setStatus("Uploading files…");
       const puts = [
         ...imageSlots.map((slot, i) => ({ slot, body: blobs[i] as Blob })),
-        ...(modelSlot && model ? [{ slot: modelSlot, body: model as Blob }] : []),
+        ...(modelSlot && model
+          ? [{ slot: modelSlot, body: model as Blob }]
+          : []),
       ];
       await Promise.all(
         puts.map(async ({ slot, body }) => {
-          const res = await fetch(slot.uploadUrl, { method: "PUT", headers: { "Content-Type": slot.contentType }, body });
-          if (!res.ok) throw new Error("A file failed to upload. Please try again.");
+          const res = await fetch(slot.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": slot.contentType },
+            body,
+          });
+          if (!res.ok)
+            throw new Error("A file failed to upload. Please try again.");
         }),
       );
 
@@ -79,13 +92,17 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
           title,
           description,
           tools,
-          tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+          tags: tags
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean),
           imageKeys: imageSlots.map((s) => s.key),
           modelKey: modelSlot?.key ?? null,
         }),
       });
       const saved = await res.json();
-      if (!res.ok) throw new Error(saved.error ?? "Could not save your submission.");
+      if (!res.ok)
+        throw new Error(saved.error ?? "Could not save your submission.");
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -100,7 +117,8 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
       <div className="rounded-3xl bg-white p-8 text-center shadow-sm dark:bg-slate-900">
         <h2 className="text-xl font-semibold">Submitted for review</h2>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Thanks! Your design will appear in the gallery once a moderator approves it.
+          Thanks! Your design will appear in the gallery once a moderator
+          approves it.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
@@ -122,59 +140,118 @@ export default function SubmitForm({ themes }: { themes: ThemeOption[] }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 rounded-3xl bg-white p-6 shadow-sm sm:p-8 dark:bg-slate-900">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-5 rounded-3xl bg-white p-6 shadow-sm sm:p-8 dark:bg-slate-900"
+    >
       <label className="block text-sm font-semibold">
         Theme
-        <select className={`${inputClass} mt-2`} value={themeId} onChange={(e) => setThemeId(e.target.value)}>
+        <select
+          className={`${inputClass} mt-2`}
+          value={themeId}
+          onChange={(e) => setThemeId(e.target.value)}
+        >
           {themes.map((t) => (
-            <option key={t.id} value={t.id}>{t.label} · {t.title}</option>
+            <option key={t.id} value={t.id}>
+              {t.label} · {t.title}
+            </option>
           ))}
         </select>
       </label>
 
       <label className="block text-sm font-semibold">
         Title
-        <input className={`${inputClass} mt-2`} value={title} onChange={(e) => setTitle(e.target.value)} required minLength={3} maxLength={80} />
+        <input
+          className={`${inputClass} mt-2`}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          minLength={3}
+          maxLength={80}
+        />
       </label>
 
       <label className="block text-sm font-semibold">
         About your design
-        <textarea className={`${inputClass} mt-2 min-h-32`} value={description} onChange={(e) => setDescription(e.target.value)} required minLength={10} maxLength={2000} />
+        <textarea
+          className={`${inputClass} mt-2 min-h-32`}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          required
+          minLength={10}
+          maxLength={2000}
+        />
       </label>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
-          Software used <span className="font-normal text-slate-500">(optional)</span>
-          <input className={`${inputClass} mt-2`} value={tools} onChange={(e) => setTools(e.target.value)} maxLength={120} placeholder="SolidWorks, Fusion 360…" />
+          Software used
+          <input
+            className={`${inputClass} mt-2`}
+            value={tools}
+            onChange={(e) => setTools(e.target.value)}
+            maxLength={120}
+            placeholder="SolidWorks, Fusion 360…"
+          />
         </label>
         <label className="block text-sm font-semibold">
-          Tags <span className="font-normal text-slate-500">(comma separated)</span>
-          <input className={`${inputClass} mt-2`} value={tags} onChange={(e) => setTags(e.target.value)} placeholder="gears, assembly" />
+          Tags{" "}
+          <span className="font-normal text-slate-500">(comma separated)</span>
+          <input
+            className={`${inputClass} mt-2`}
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="gears, assembly"
+          />
         </label>
       </div>
 
       <label className="block text-sm font-semibold">
-        Images <span className="font-normal text-slate-500">(1–6 rendered images; the first is the cover)</span>
+        Images{" "}
+        <span className="font-normal text-slate-500">
+          (1–6 rendered images; the first is the cover)
+        </span>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
           className="mt-2 block w-full text-sm"
-          onChange={(e) => setImages(Array.from(e.target.files ?? []).slice(0, 6))}
+          onChange={(e) =>
+            setImages(Array.from(e.target.files ?? []).slice(0, 6))
+          }
         />
       </label>
       <p className="-mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
-        Upload rendered views of your design that are suitable for gallery thumbnails.
-        Submissions without rendered images may be rejected.
+        Upload rendered views of your design that are suitable for gallery
+        thumbnails. Submissions without rendered images may be rejected.
       </p>
-      {images.length > 0 && <p className="text-xs text-slate-500">{images.length} image{images.length > 1 ? "s" : ""} selected</p>}
+      {images.length > 0 && (
+        <p className="text-xs text-slate-500">
+          {images.length} image{images.length > 1 ? "s" : ""} selected
+        </p>
+      )}
 
       <label className="block text-sm font-semibold">
-        3D model <span className="font-normal text-slate-500">(optional · .glb only · max 30 MB; STL files are not accepted)</span>
-        <input type="file" accept=".glb,model/gltf-binary" className="mt-2 block w-full text-sm" onChange={(e) => setModel(e.target.files?.[0] ?? null)} />
+        3D model{" "}
+        <span className="font-normal text-slate-500">
+          ( .glb only · max 30 MB; STL files are not accepted)
+        </span>
+        <input
+          type="file"
+          accept=".glb,model/gltf-binary"
+          className="mt-2 block w-full text-sm"
+          onChange={(e) => setModel(e.target.files?.[0] ?? null)}
+        />
       </label>
 
-      {error && <p role="alert" className="rounded-2xl bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-2xl bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400"
+        >
+          {error}
+        </p>
+      )}
 
       <button
         type="submit"
