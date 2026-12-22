@@ -7,6 +7,8 @@ import { challengesTable } from "@/db/schema";
 import Headers from "@/app/components/Headers";
 import { ChallengesWelcomePopup } from "@/app/components/challenges/ChallengeExplainer";
 import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import { getLeaderboardRankLevels } from "@/lib/badges/queries";
+import { LevelPill } from "@/app/components/badges/BadgeShowcase";
 import {
   formatElapsed,
 } from "@/lib/challenges/leaderboard";
@@ -34,6 +36,7 @@ async function ChallengeList() {
       .orderBy(asc(challengesTable.createdAt)),
     getGlobalLeaderboard("all"),
   ]);
+  const levels = await getLeaderboardRankLevels(global.slice(0, 10));
 
   return (
     <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_360px]">
@@ -105,7 +108,7 @@ async function ChallengeList() {
                   <span className="w-7 text-center font-mono text-sm font-bold text-orange-500">
                     {entry.rank}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">
                     {userId ? (
                       <Link href={`/creators/${userId}`} className="hover:text-orange-500">
                         {entry.displayName}
@@ -118,7 +121,10 @@ async function ChallengeList() {
                         Guest
                       </span>
                     )}
-                  </span>
+                    {levels.has(entry.participantKey) && (
+                      <LevelPill level={levels.get(entry.participantKey)!} compact />
+                    )}
+                  </div>
                   <span className="text-right text-sm font-bold tabular-nums">
                     {entry.points} pts
                     {breakdownParts.length > 0 && (

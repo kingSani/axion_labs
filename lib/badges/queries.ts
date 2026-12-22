@@ -14,15 +14,89 @@ import {
 import { INVALIDATING_FLAGS } from "@/lib/challenges/constants";
 import {
   buildLeaderboard,
+  isEligible,
   type AttemptRecord,
 } from "@/lib/challenges/leaderboard";
-import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import { getChallengeLeaderboard, getGlobalLeaderboard } from "@/lib/challenges/queries";
+import type { LeaderboardPeriod } from "@/lib/challenges/leaderboard";
 import {
   computeConsecutiveMonthStreak,
   countDistinctTools,
   evaluateBuilderProfile,
+  evaluateRank,
+  type BuilderLevel,
   type BuilderBadgeProfile,
 } from "./index";
+
+/** Resolve ranks for a leaderboard in batches using the same rank evaluator as profiles. */
+export async function getLeaderboardRankLevels(
+  entries: readonly { participantKey: string; points: number }[],
+): Promise<Map<string, BuilderLevel>> {
+  const ids = [...new Set(entries.filter((entry) => entry.participantKey.startsWith("u:"))
+    .map((entry) => entry.participantKey.slice(2)))];
+  const levels = new Map<string, BuilderLevel>();
+  const gallery = ids.length ? await db.select({
+    userId: gallerySubmissionsTable.userId,
+    themeId: gallerySubmissionsTable.themeId,
+    featured: gallerySubmissionsTable.featured,
+  }).from(gallerySubmissionsTable).where(and(
+    inArray(gallerySubmissionsTable.userId, ids),
+    eq(gallerySubmissionsTable.status, "published"),
+  )) : [];
+  const attempts = ids.length ? await db.select({ attempt: attemptsTable })
+    .from(attemptsTable).innerJoin(challengesTable, eq(attemptsTable.challengeId, challengesTable.id))
+    .where(and(eq(attemptsTable.status, "verified"), eq(challengesTable.isActive, true))) : [];
+  const boards = new Map<string, AttemptRecord[]>();
+  const challengesByUser = new Map<string, Set<string>>();
+  for (const { attempt } of attempts) {
+    const record = toAttemptRecord(attempt);
+    if (!isEligible(record)) continue;
+    const board = boards.get(record.challengeId) ?? [];
+    board.push(record);
+    boards.set(record.challengeId, board);
+    const challenges = challengesByUser.get(record.participantKey) ?? new Set<string>();
+    challenges.add(record.challengeId);
+    challengesByUser.set(record.participantKey, challenges);
+  }
+  const podiums = new Map<string, { podium: number; first: number }>();
+  for (const records of boards.values()) {
+    for (const entry of buildLeaderboard(records, { period: "all" })) {
+      if (entry.rank > 3) continue;
+      const count = podiums.get(entry.participantKey) ?? { podium: 0, first: 0 };
+      count.podium += 1;
+      if (entry.rank === 1) count.first += 1;
+      podiums.set(entry.participantKey, count);
+    }
+  }
+  for (const entry of entries) {
+    const userId = entry.participantKey.startsWith("u:") ? entry.participantKey.slice(2) : null;
+    const designs = userId ? gallery.filter((row) => row.userId === userId) : [];
+    const themes = new Set(designs.map((row) => row.themeId));
+    const challenges = challengesByUser.get(entry.participantKey)?.size ?? 0;
+    const finishes = podiums.get(entry.participantKey);
+    levels.set(entry.participantKey, evaluateRank({
+      points: entry.points,
+      publishedDesignsCount: designs.length,
+      publishedSubmissionsCount: designs.length,
+      qualifyingThemeCount: themes.size + challenges,
+      featuredSubmissionsCount: designs.filter((row) => row.featured).length,
+      podiumCount: finishes?.podium ?? 0,
+      firstPlaceCount: finishes?.first ?? 0,
+      legendVerified: false,
+    }));
+  }
+  return levels;
+}
+
+export async function getChallengeLeaderboardWithRanks(challengeId: string, period: LeaderboardPeriod) {
+  const [entries, standings] = await Promise.all([
+    getChallengeLeaderboard(challengeId, period),
+    getGlobalLeaderboard("all"),
+  ]);
+  const keys = new Set(entries.map((entry) => entry.participantKey));
+  const levels = await getLeaderboardRankLevels(standings.filter((entry) => keys.has(entry.participantKey)));
+  return entries.map((entry) => ({ ...entry, level: levels.get(entry.participantKey) ?? null }));
+}
 
 function toUtcMonthKey(date: Date | null | undefined): string | null {
   if (!date) return null;

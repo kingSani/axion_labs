@@ -5,6 +5,8 @@ import { attemptsTable, challengesTable, gallerySubmissionsTable, galleryThemesT
 import { getGlobalLeaderboard } from "@/lib/challenges/queries";
 import { monthLabel, publicUrl } from "@/lib/gallery/keys";
 import { listThemesWithPreview } from "@/lib/gallery/queries";
+import { getLeaderboardRankLevels } from "@/lib/badges/queries";
+import type { BuilderLevel } from "@/lib/badges";
 
 export type LandingCommunityData = {
   leaders: {
@@ -14,6 +16,7 @@ export type LandingCommunityData = {
     challengesCompleted: number;
     gallerySubmissions: number;
     userId: string | null;
+    level: BuilderLevel | null;
   }[];
   challenges: {
     id: string;
@@ -57,6 +60,7 @@ export async function getLandingCommunityData(): Promise<LandingCommunityData> {
       .where(and(eq(attemptsTable.status, "verified"), eq(attemptsTable.massValid, true)))
       .orderBy(desc(attemptsTable.submittedAt)).limit(3),
   ]);
+  const levels = await getLeaderboardRankLevels(standings.slice(0, 8));
   const formattedThemes = themes.slice(0, 6).map((t) => ({
     id: t.id,
     slug: t.slug,
@@ -113,6 +117,7 @@ export async function getLandingCommunityData(): Promise<LandingCommunityData> {
       challengesCompleted: entry.challengesCompleted,
       gallerySubmissions: entry.gallerySubmissions,
       userId: entry.participantKey.startsWith("u:") ? entry.participantKey.slice(2) : null,
+      level: levels.get(entry.participantKey) ?? null,
     })),
     challenges: formattedChallenges,
     themes: formattedThemes,

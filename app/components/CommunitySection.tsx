@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getLandingCommunityData } from "@/lib/community/queries";
+import { LevelPill } from "@/app/components/badges/BadgeShowcase";
 
 export default async function CommunitySection() {
   await connection();
@@ -79,6 +80,7 @@ export default async function CommunitySection() {
                             #{leader.rank}
                           </span>
                           <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
                             {leader.userId ? (
                               <Link
                                 href={`/creators/${leader.userId}`}
@@ -91,6 +93,8 @@ export default async function CommunitySection() {
                                 {leader.displayName}
                               </span>
                             )}
+                            {leader.level && <LevelPill level={leader.level} compact />}
+                            </div>
                             <p className="text-xs text-slate-500">
                               {details.join(" · ") || "Community builder"}
                             </p>

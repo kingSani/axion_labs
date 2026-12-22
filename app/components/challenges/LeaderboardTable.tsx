@@ -4,16 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { InfoPopover } from "./ChallengeExplainer";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/lib/challenges/leaderboard";
+import type { BuilderLevel } from "@/lib/badges";
+import { LevelPill } from "@/app/components/badges/BadgeShowcase";
+
+type RankedEntry = LeaderboardEntry & { level: BuilderLevel | null };
 
 export default function LeaderboardTable({
   slug,
   initialEntries,
 }: {
   slug: string;
-  initialEntries: LeaderboardEntry[];
+  initialEntries: RankedEntry[];
 }) {
   const [period, setPeriod] = useState<LeaderboardPeriod>("all");
-  const [monthEntries, setMonthEntries] = useState<LeaderboardEntry[]>(initialEntries);
+  const [monthEntries, setMonthEntries] = useState<RankedEntry[]>(initialEntries);
   const [loading, setLoading] = useState(false);
 
   const entries = period === "all" ? initialEntries : monthEntries;
@@ -76,13 +80,14 @@ export default function LeaderboardTable({
                   {entry.rank}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     {userId ? (
                       <Link href={`/creators/${userId}`} className="hover:text-orange-500">
                         {entry.displayName}
                       </Link>
                     ) : entry.displayName}
-                  </p>
+                    {entry.level && <LevelPill level={entry.level} compact />}
+                  </div>
                   <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>{entry.massErrorPct.toFixed(2)}% off target</span>
                     {entry.isGuest && (

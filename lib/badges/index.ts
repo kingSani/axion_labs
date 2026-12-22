@@ -324,7 +324,11 @@ export const BADGE_DEFINITIONS: readonly BadgeDefinition[] = [
 ] as const;
 
 /** Evaluate each rank against its own requirements. */
-export function evaluateRank(metrics: BuilderBadgeMetrics): BuilderLevel {
+export type RankMetrics = Pick<BuilderBadgeMetrics,
+  "points" | "publishedDesignsCount" | "qualifyingThemeCount" | "publishedSubmissionsCount" |
+  "podiumCount" | "featuredSubmissionsCount" | "firstPlaceCount" | "legendVerified">;
+
+export function evaluateRank(metrics: RankMetrics): BuilderLevel {
   const points = Number.isFinite(metrics.points) ? Math.max(0, metrics.points) : 0;
   const eligible = [
     true, true, true, true, true,

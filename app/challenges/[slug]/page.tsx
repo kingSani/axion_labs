@@ -11,7 +11,7 @@ import ChallengeAttempt from "@/app/components/challenges/ChallengeAttempt";
 import ChallengeDrawing from "@/app/components/challenges/ChallengeDrawing";
 import { InfoPopover } from "@/app/components/challenges/ChallengeExplainer";
 import LeaderboardTable from "@/app/components/challenges/LeaderboardTable";
-import { getChallengeLeaderboard } from "@/lib/challenges/queries";
+import { getChallengeLeaderboardWithRanks } from "@/lib/badges/queries";
 import { publicUrl } from "@/lib/gallery/keys";
 
 async function ChallengeContent({
@@ -30,7 +30,7 @@ async function ChallengeContent({
     .limit(1);
   if (!challenge) notFound();
 
-  const entries = await getChallengeLeaderboard(challenge.id, "all");
+  const entries = await getChallengeLeaderboardWithRanks(challenge.id, "all");
 
   return (
     <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
