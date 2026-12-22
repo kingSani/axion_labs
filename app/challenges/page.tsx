@@ -120,6 +120,7 @@ async function ChallengeList() {
                     )}
                   </span>
                   <span className="text-right text-sm font-bold tabular-nums">
+                    {entry.points} pts
                     {breakdownParts.length > 0 && (
                       <span className="block font-mono text-[10px] font-normal text-slate-500">
                         {breakdownParts.join(" · ")}
