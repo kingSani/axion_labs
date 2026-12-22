@@ -34,7 +34,7 @@ async function ThemeGrid() {
         <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
           {totalDesigns} published {totalDesigns === 1 ? "design" : "designs"}
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
+        {/* <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 shadow-sm dark:bg-slate-900">
           <Heart
             size={13}
             aria-hidden="true"
@@ -49,7 +49,7 @@ async function ThemeGrid() {
         </span>
         <span className="inline-flex items-center rounded-full bg-orange-500/10 px-3.5 py-1.5 text-orange-600 dark:text-orange-400">
           +25 pts per published design (+15 featured bonus)
-        </span>
+        </span> */}
       </div>
 
       <div
