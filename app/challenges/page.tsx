@@ -19,7 +19,7 @@ import { pointsForWeeklyRank, type WeeklyTrack } from "@/lib/challenges/weekly";
 export const metadata = {
   title: "Modelling Challenges | Axion Labs",
   description:
-    "Race the clock on weekly CAD sprints, climb the weekly board, and stack points on the global standings!",
+    "Pick a drawing, beat the clock, hit the target mass, and climb the weekly and global leaderboards.",
 };
 
 const difficultyStyle: Record<string, string> = {
@@ -45,7 +45,7 @@ function WeeklyBoardPreview({
   if (entries.length === 0) {
     return (
       <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
-        Board&apos;s wide open — drop the first verified run to grab 🥇 #1!
+        No times on the board yet — be the first to claim #1 this week.
       </p>
     );
   }
@@ -99,28 +99,26 @@ async function ChallengeList() {
   return (
     <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_360px]">
       <div className="space-y-8">
-        {/* Zero to Hero Warm-up Banner */}
-        <div className="relative overflow-hidden rounded-3xl border-2 border-emerald-400/60 bg-gradient-to-r from-emerald-500 via-teal-500 to-orange-500 p-[2px] shadow-md">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] bg-white px-6 py-5 dark:bg-slate-900">
-            <div>
-              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
-                <Flame size={14} className="fill-orange-500 text-orange-500" />
-                Zero to Hero
-              </p>
-              <p className="mt-1 text-base font-extrabold tracking-tight">
-                Wanna warm up before racing the clock?
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                17 bite-sized levels, unlock one at a time, and keep your daily streak burning!
-              </p>
-            </div>
-            <Link
-              href="/journey"
-              className="inline-flex items-center rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-emerald-400 active:translate-y-0.5 active:border-b-0"
-            >
-              Start Journey →
-            </Link>
+        {/* Zero to Hero Warm-up Card */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-emerald-500/35 bg-white px-6 py-5 shadow-sm dark:border-emerald-500/30 dark:bg-slate-900">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
+              <Flame size={14} className="fill-orange-500 text-orange-500" />
+              Zero to Hero
+            </p>
+            <p className="mt-1 text-base font-extrabold tracking-tight">
+              New to CAD or want a warm-up first?
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              17 guided levels — unlock one drawing at a time and keep your daily streak going.
+            </p>
           </div>
+          <Link
+            href="/journey"
+            className="inline-flex items-center rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-emerald-400 active:translate-y-0.5 active:border-b-0"
+          >
+            Start Journey →
+          </Link>
         </div>
 
         {/* Automated Weekly Challenges — ONLY rendered when calibrated challenges are live */}
@@ -128,25 +126,25 @@ async function ChallengeList() {
           <section>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <div>
-                <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.18em] text-orange-500">
-                  <Zap size={13} /> Fresh drops every Monday
+                <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-orange-500">
+                  <Zap size={13} /> New drawings every Monday
                 </p>
                 <h2 className="mt-1 text-2xl font-extrabold tracking-tight">
-                  This week&apos;s sprints
+                  This week&apos;s challenges
                 </h2>
               </div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Weekly points hit the global board at month-end
+                Weekly points roll into the global board at month-end
               </p>
             </div>
 
             <div className={`grid gap-5 ${bothWeekly ? "sm:grid-cols-2" : "grid-cols-1"}`}>
               {weekly.standard && (
-                <div className="flex flex-col justify-between rounded-[2rem] border-2 border-emerald-300/70 bg-white p-6 shadow-md transition hover:-translate-y-0.5 dark:border-emerald-700/50 dark:bg-slate-900">
+                <div className="flex flex-col justify-between rounded-[2rem] border-2 border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500/60">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                        ⚡ Weekly Pick · Beginner / Mid
+                        Weekly Pick · Beginner / Mid
                       </span>
                       <span className="font-mono text-[11px] font-bold text-slate-400">
                         {weekly.standard.cycle.weekKey}
@@ -177,24 +175,24 @@ async function ChallengeList() {
                     href={`/challenges/${weekly.standard.challenge.slug}`}
                     className="mt-5 inline-flex w-fit rounded-2xl border-b-4 border-orange-700 bg-orange-500 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-orange-400 active:translate-y-0.5 active:border-b-0"
                   >
-                    Let&apos;s race →
+                    Start challenge →
                   </Link>
                 </div>
               )}
 
               {weekly.difficult && (
-                <div className="flex flex-col justify-between rounded-[2rem] border-2 border-rose-400/70 bg-white p-6 shadow-md transition hover:-translate-y-0.5 dark:border-rose-700/50 dark:bg-slate-900">
+                <div className="flex flex-col justify-between rounded-[2rem] border-2 border-rose-300/70 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-400 dark:border-rose-900/60 dark:bg-slate-900">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex rounded-full bg-rose-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-rose-700 dark:text-rose-300">
-                        🔥 Boss Track · 1.5× Points
+                        Difficult Track · 1.5× Points
                       </span>
                       <span className="font-mono text-[11px] font-bold text-slate-400">
                         {weekly.difficult.cycle.weekKey}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs font-semibold text-rose-600/80 dark:text-rose-400/90">
-                      Feeling confident? This one&apos;s for the heavy hitters.
+                    <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Standalone tough drawing for confident CAD modellers.
                     </p>
 
                     <Link
@@ -221,7 +219,7 @@ async function ChallengeList() {
                     href={`/challenges/${weekly.difficult.challenge.slug}`}
                     className="mt-5 inline-flex w-fit rounded-2xl border-b-4 border-rose-800 bg-rose-600 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-rose-500 active:translate-y-0.5 active:border-b-0"
                   >
-                    Take on the Boss →
+                    Try Difficult →
                   </Link>
                 </div>
               )}
@@ -235,7 +233,7 @@ async function ChallengeList() {
             <div className="mb-4 flex items-center gap-2">
               <Sparkles size={18} className="text-orange-500" />
               <h2 className="text-xl font-extrabold tracking-tight">
-                Open CAD sprints
+                Open challenges
               </h2>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -266,7 +264,7 @@ async function ChallengeList() {
                         : `${Number(c.targetMassG)} g`}
                     </span>
                     <span className="rounded-xl bg-orange-500/10 px-3 py-1 text-xs font-extrabold text-orange-600 group-hover:bg-orange-500 group-hover:text-white dark:text-orange-400">
-                      Race →
+                      Start →
                     </span>
                   </div>
                 </Link>
@@ -277,9 +275,9 @@ async function ChallengeList() {
 
         {!hasWeekly && standalone.length === 0 && (
           <div className="rounded-[2rem] border-2 border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-lg font-extrabold">New sprints dropping soon 👀</p>
+            <p className="text-lg font-extrabold">New challenges coming soon</p>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              While we prep the next timed drop, jump into the 17-level Zero to Hero track and keep your streak alive!
+              While we line up the next timed challenge, jump into the 17-level Zero to Hero track and keep your streak going.
             </p>
             <Link
               href="/journey"
@@ -377,10 +375,10 @@ async function ChallengeList() {
                     <span className="w-7 text-center font-mono font-bold opacity-60">
                       #{spotRank}
                     </span>
-                    <span className="italic">Open spot — could be you</span>
+                    <span className="italic">Open spot — could be yours</span>
                   </div>
                   <span className="rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-[10px] font-semibold dark:border-slate-700">
-                    Up for grabs
+                    Open
                   </span>
                 </li>
               );
@@ -392,13 +390,13 @@ async function ChallengeList() {
               href="/gallery/submit"
               className="flex-1 rounded-xl border-b-2 border-slate-300 bg-slate-100 px-3 py-2 text-center text-xs font-extrabold text-slate-700 transition hover:border-orange-600 hover:bg-orange-500 hover:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-orange-500"
             >
-              + Gallery design
+              + Submit design
             </Link>
             <Link
               href="/journey"
               className="flex-1 rounded-xl border-b-2 border-emerald-700 bg-emerald-500 px-3 py-2 text-center text-xs font-extrabold text-white transition hover:bg-emerald-400"
             >
-              🔥 Zero to Hero
+              Zero to Hero
             </Link>
           </div>
         </div>
@@ -430,17 +428,17 @@ export default function ChallengesPage() {
         <Headers />
       </Suspense>
       <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-        {/* Vibrant Duolingo-style Hero Header */}
-        <div className="rounded-[2rem] bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 p-7 text-white shadow-lg sm:p-9">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.18em] backdrop-blur">
-            <Zap size={13} /> Timed CAD Arena
+        {/* Sleek, grounded dark-slate hero with crisp orange accent */}
+        <div className="rounded-[2rem] border-2 border-slate-800 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-7 text-white shadow-lg sm:p-9">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-orange-300">
+            <Zap size={13} /> Timed CAD Challenges
           </span>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">
             Modelling challenges
           </h1>
-          <p className="mt-2 max-w-2xl text-sm font-medium text-orange-50 sm:text-base">
-            Beat the clock, nail the target mass, and flex on the leaderboard.
-            Sign in to lock in your verified times!
+          <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">
+            Pick a drawing, beat the clock, and hit the target mass. Sign in to
+            record your verified times on the leaderboard.
           </p>
         </div>
 

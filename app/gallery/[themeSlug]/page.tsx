@@ -42,12 +42,12 @@ async function ThemeContent({
           {theme.submissionsOpen && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
               <Flame size={12} className="fill-orange-500 text-orange-500" />
-              Submissions open!
+              Submissions open
             </span>
           )}
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             <Sparkles size={12} /> {submissions.length}{" "}
-            {submissions.length === 1 ? "build" : "builds"}
+            {submissions.length === 1 ? "design" : "designs"}
           </span>
         </div>
 
@@ -64,7 +64,7 @@ async function ThemeContent({
               href="/gallery/submit"
               className="inline-flex rounded-2xl border-b-4 border-orange-700 bg-orange-500 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-orange-400 active:translate-y-0.5 active:border-b-0"
             >
-              Drop your build →
+              Submit to this theme →
             </Link>
           )}
           <ShareButton
@@ -78,16 +78,16 @@ async function ThemeContent({
 
       {submissions.length === 0 ? (
         <div className="mt-10 rounded-[2rem] border-2 border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
-          <p className="text-lg font-extrabold">First spot is wide open! 🚀</p>
+          <p className="text-lg font-extrabold">No designs published yet</p>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Nobody&apos;s posted for this theme yet — drop your render or 3D model and kick it off!
+            Be the first to share a render or 3D model for this theme.
           </p>
           {theme.submissionsOpen && (
             <Link
               href="/gallery/submit"
               className="mt-5 inline-flex rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-emerald-400"
             >
-              Be the first to submit →
+              Submit first design →
             </Link>
           )}
         </div>

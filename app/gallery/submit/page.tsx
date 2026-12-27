@@ -8,7 +8,7 @@ import { monthLabel } from "@/lib/gallery/keys";
 import { listOpenThemes } from "@/lib/gallery/queries";
 
 export const metadata = {
-  title: "Drop Your Build | Axion Labs",
+  title: "Submit a design | Axion Labs",
   robots: { index: false, follow: false },
 };
 
@@ -19,9 +19,9 @@ async function SubmitContent() {
   if (!data?.session?.userId) {
     return (
       <div className="mt-8 rounded-[2rem] border-2 border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-xl font-extrabold">Sign in to drop your build 🚀</h2>
+        <h2 className="text-xl font-extrabold">Sign in to submit your design</h2>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Quick sign-in so your renders and 3D models show up under your profile!
+          Sign in so your images and 3D models show up under your profile.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
@@ -45,11 +45,11 @@ async function SubmitContent() {
   if (themes.length === 0) {
     return (
       <div className="mt-8 rounded-[2rem] border-2 border-slate-200 bg-white p-7 text-sm text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-        No theme is open right this second —{" "}
+        No theme is accepting submissions right now —{" "}
         <Link href="/gallery" className="font-extrabold text-orange-500 hover:underline">
-          check out the gallery
+          browse the gallery
         </Link>{" "}
-        while we get the next prompt ready!
+        while you wait for the next theme.
       </div>
     );
   }
@@ -82,11 +82,11 @@ export default function SubmitPage() {
           ← Back to Gallery
         </Link>
         <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-4xl">
-          ✨ Show off your build!
+          Submit your design
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Drop your renders and optional 3D model for this month&apos;s theme.
-          We&apos;ll give it a quick look and put it live!
+          Share your renders and optional 3D model for this month&apos;s theme.
+          A moderator reviews every entry before it goes live.
         </p>
         <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-3xl bg-white dark:bg-slate-900" />}>
           <SubmitContent />

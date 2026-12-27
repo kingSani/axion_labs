@@ -10,7 +10,7 @@ import { monthLabel } from "@/lib/gallery/keys";
 export const metadata = {
   title: "Community Gallery | Axion Labs",
   description:
-    "Check out what the Axion Labs crew builds every month — spin the 3D models, drop your renders, and get inspired!",
+    "A new theme every month. Browse community designs, spin the 3D models, and share your own work.",
 };
 
 async function ThemeGrid() {
@@ -19,9 +19,9 @@ async function ThemeGrid() {
   if (themes.length === 0) {
     return (
       <div className="mt-10 rounded-[2rem] border-2 border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <p className="text-lg font-extrabold">First theme dropping soon! 👀</p>
+        <p className="text-lg font-extrabold">First theme coming soon</p>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Hang tight — fresh monthly build prompts are right around the corner.
+          Hang tight — new monthly design themes are on the way.
         </p>
       </div>
     );
@@ -34,12 +34,12 @@ async function ThemeGrid() {
       <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-extrabold">
         <span className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
           <Sparkles size={14} className="text-orange-500" />
-          {totalDesigns} published {totalDesigns === 1 ? "build" : "builds"}
+          {totalDesigns} published {totalDesigns === 1 ? "design" : "designs"}
         </span>
         {openCount > 0 && (
           <span className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-500/15 px-4 py-2 text-emerald-700 dark:text-emerald-300">
             <Flame size={14} className="fill-orange-500 text-orange-500" />
-            {openCount} {openCount === 1 ? "theme" : "themes"} open right now!
+            {openCount} {openCount === 1 ? "theme" : "themes"} open for submissions
           </span>
         )}
       </div>
@@ -70,7 +70,7 @@ async function ThemeGrid() {
                 />
               ) : t.covers.length === 0 ? (
                 <div className="grid h-full w-full place-items-center text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Be the first to drop a build!
+                  No designs yet — be the first
                 </div>
               ) : (
                 <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5">
@@ -98,7 +98,7 @@ async function ThemeGrid() {
                 </span>
                 {t.submissionsOpen && (
                   <span className="rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow">
-                    🔥 Open
+                    Open
                   </span>
                 )}
               </div>
@@ -113,7 +113,7 @@ async function ThemeGrid() {
               </p>
               <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs font-bold text-slate-600 dark:text-slate-300">
                 <span>
-                  {t.count} {t.count === 1 ? "build" : "builds"}
+                  {t.count} {t.count === 1 ? "design" : "designs"}
                 </span>
                 <span className="rounded-xl bg-slate-100 px-3 py-1 text-orange-600 transition group-hover:bg-orange-500 group-hover:text-white dark:bg-slate-800 dark:text-orange-400">
                   Explore →
@@ -134,25 +134,25 @@ export default function GalleryPage() {
         <Headers />
       </Suspense>
       <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-        {/* Vibrant Duolingo-style Gallery Hero */}
-        <div className="flex flex-col justify-between gap-6 rounded-[2rem] bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 p-7 text-white shadow-lg sm:flex-row sm:items-end sm:p-9">
+        {/* Sleek, grounded dark-slate gallery hero with warm accent */}
+        <div className="flex flex-col justify-between gap-6 rounded-[2rem] border-2 border-slate-800 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-7 text-white shadow-lg sm:flex-row sm:items-end sm:p-9">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.18em] backdrop-blur">
-              🎨 Community Showcase
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-orange-300">
+              Community Showcase
             </span>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">
               Community gallery
             </h1>
-            <p className="mt-2 max-w-2xl text-sm font-medium text-white/90 sm:text-base">
-              New build prompt every month! Spin the 3D models, check out wild
-              renders, and flex what you&apos;ve been cooking up.
+            <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">
+              A new theme every month. Browse community designs, spin the 3D
+              models, and share your own work.
             </p>
           </div>
           <Link
             href="/gallery/submit"
-            className="inline-flex w-fit shrink-0 items-center rounded-2xl border-b-4 border-lime-700 bg-lime-400 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-slate-950 transition hover:bg-lime-300 active:translate-y-0.5 active:border-b-0"
+            className="inline-flex w-fit shrink-0 items-center rounded-2xl border-b-4 border-orange-700 bg-orange-500 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white transition hover:bg-orange-400 active:translate-y-0.5 active:border-b-0"
           >
-            Drop your build →
+            Submit your design →
           </Link>
         </div>
 
