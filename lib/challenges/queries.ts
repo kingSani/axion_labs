@@ -54,9 +54,6 @@ export async function verifiedRecords(challengeId?: string) {
     return rows.map(toRecord);
   }
 
-  // Only standalone ("challenge" mode) active challenges count live on the global
-  // leaderboard. Weekly challenges accumulate in weekly_point_awards and roll
-  // into the global leaderboard at the end of each month.
   const rows = await db
     .select({ attempt: attemptsTable })
     .from(attemptsTable)
@@ -65,6 +62,7 @@ export async function verifiedRecords(challengeId?: string) {
       and(
         eq(attemptsTable.status, "verified"),
         eq(challengesTable.isActive, true),
+        eq(challengesTable.calibrated, true),
         eq(challengesTable.mode, "challenge"),
       ),
     );
@@ -152,7 +150,13 @@ export async function getActiveWeeklyChallenges() {
       challengesTable,
       eq(weeklyCyclesTable.challengeId, challengesTable.id),
     )
-    .where(eq(weeklyCyclesTable.status, "active"))
+    .where(
+      and(
+        eq(weeklyCyclesTable.status, "active"),
+        eq(challengesTable.calibrated, true),
+        eq(challengesTable.isActive, true),
+      ),
+    )
     .orderBy(desc(weeklyCyclesTable.startsAt));
 
   const enriched = await Promise.all(

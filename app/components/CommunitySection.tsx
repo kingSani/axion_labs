@@ -1,4 +1,4 @@
-import { Heart } from "lucide-react";
+import { Flame, Heart, LockOpen, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -9,6 +9,8 @@ export default async function CommunitySection() {
   await connection();
   const { leaders, challenges, themes, events } =
     await getLandingCommunityData();
+
+  const openLeaderSpots = Math.max(0, 5 - leaders.length);
 
   return (
     <>
@@ -37,26 +39,21 @@ export default async function CommunitySection() {
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-12">
-            {/* Live Leaderboard */}
-            <div className="rounded-3xl border border-slate-200 bg-slate-50 p-6 sm:p-8 lg:col-span-7 dark:border-slate-800 dark:bg-slate-950">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
-                  <h3 className="text-lg font-semibold tracking-tight">
-                    Global Leaderboard
-                  </h3>
+            {/* Live Leaderboard — balanced height even with few entries */}
+            <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-slate-50 p-6 sm:p-8 lg:col-span-7 dark:border-slate-800 dark:bg-slate-950">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
+                    <h3 className="text-lg font-semibold tracking-tight">
+                      Global Leaderboard
+                    </h3>
+                  </div>
+                  <span className="text-xs font-medium text-slate-500">
+                    Challenges + Gallery points
+                  </span>
                 </div>
-                <span className="text-xs font-medium text-slate-500">
-                  Challenges + Gallery points
-                </span>
-              </div>
 
-              {leaders.length === 0 ? (
-                <p className="py-12 text-center text-sm text-slate-500">
-                  No verified runs or published designs yet. Join a challenge or
-                  submit to the gallery to claim #1.
-                </p>
-              ) : (
                 <ol className="mt-5 divide-y divide-slate-200/70 dark:divide-slate-800">
                   {leaders.map((leader) => {
                     const details: string[] = [];
@@ -81,19 +78,19 @@ export default async function CommunitySection() {
                           </span>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                            {leader.userId ? (
-                              <Link
-                                href={`/creators/${leader.userId}`}
-                                className="block truncate text-sm font-semibold hover:text-orange-500"
-                              >
-                                {leader.displayName}
-                              </Link>
-                            ) : (
-                              <span className="block truncate text-sm font-semibold">
-                                {leader.displayName}
-                              </span>
-                            )}
-                            {leader.level && <LevelPill level={leader.level} compact />}
+                              {leader.userId ? (
+                                <Link
+                                  href={`/creators/${leader.userId}`}
+                                  className="block truncate text-sm font-semibold hover:text-orange-500"
+                                >
+                                  {leader.displayName}
+                                </Link>
+                              ) : (
+                                <span className="block truncate text-sm font-semibold">
+                                  {leader.displayName}
+                                </span>
+                              )}
+                              {leader.level && <LevelPill level={leader.level} compact />}
                             </div>
                             <p className="text-xs text-slate-500">
                               {details.join(" · ") || "Community builder"}
@@ -106,8 +103,55 @@ export default async function CommunitySection() {
                       </li>
                     );
                   })}
+
+                  {/* Fill remaining Top-5 slots when board is still early so there's no awkward void */}
+                  {Array.from({ length: openLeaderSpots }).map((_, idx) => {
+                    const rank = leaders.length + idx + 1;
+                    return (
+                      <li
+                        key={`open-spot-${rank}`}
+                        className="flex items-center justify-between gap-4 py-3.5 text-slate-400 dark:text-slate-500"
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <span className="w-7 font-mono text-sm font-bold opacity-60">
+                            #{rank}
+                          </span>
+                          <span className="text-xs italic">
+                            {rank === 1
+                              ? "Top spot is wide open — drop a build to claim #1"
+                              : `Open Top-5 spot — jump in to claim #${rank}`}
+                          </span>
+                        </div>
+                        <span className="rounded-full border border-dashed border-slate-300 px-2.5 py-0.5 text-[10px] font-semibold dark:border-slate-700">
+                          Open
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ol>
-              )}
+              </div>
+
+              {/* Pinned bottom action strip keeps card visually grounded */}
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 dark:bg-slate-900">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <b className="text-slate-900 dark:text-slate-100">Want your name up here?</b>{" "}
+                  Post a gallery build or crush a weekly sprint.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/gallery/submit"
+                    className="rounded-full bg-orange-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-orange-600"
+                  >
+                    Submit design
+                  </Link>
+                  <Link
+                    href="/challenges"
+                    className="rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-semibold transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700"
+                  >
+                    Challenges
+                  </Link>
+                </div>
+              </div>
             </div>
 
             {/* Event Board */}
@@ -152,76 +196,160 @@ export default async function CommunitySection() {
         </div>
       </section>
 
-      {/* 2. FULL-SECTION MODELLING CHALLENGES */}
-      <section id="challenges" className="mx-auto max-w-7xl px-6 py-24">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">
-              Timed CAD sprints
-            </p>
-            <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-              Modelling challenges
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-400">
-              Read the orthographic drawing, model the part to target mass, and
-              submit your STL to climb the global standings.
-            </p>
-          </div>
-          <Link
-            href="/challenges"
-            className="inline-flex w-fit rounded-full bg-orange-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-600"
-          >
-            All challenges ↗
-          </Link>
-        </div>
+      {/* 2. ZERO TO HERO JOURNEY — DUOLINGO-STYLE LANDING SPOTLIGHT */}
+      <section id="journey" className="mx-auto max-w-7xl px-6 py-20">
+        <div className="relative overflow-hidden rounded-[2rem] border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900 p-8 text-white shadow-xl sm:p-12">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-lime-200 backdrop-blur">
+                <Flame size={14} className="fill-orange-400 text-orange-300" />
+                Zero to Hero · 17 Levels
+              </span>
+              <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-5xl">
+                Go from basic brackets to an Engine Piston.
+              </h2>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-emerald-50/90 sm:text-base">
+                No boring textbooks. Pick up Level 1, model it in your favorite
+                CAD app, drop your STL, and unlock the next drawing. Keep your
+                daily streak burning and watch your skills level up fast.
+              </p>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {challenges.map((challenge) => (
-            <Link
-              key={challenge.id}
-              href={`/challenges/${challenge.slug}`}
-              className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                {challenge.drawingUrl ? (
-                  <Image
-                    src={challenge.drawingUrl}
-                    alt={`${challenge.title} orthographic drawing`}
-                    fill
-                    unoptimized
-                    sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                    className="object-contain p-3 transition duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="grid h-full place-items-center text-xs font-mono uppercase tracking-widest text-slate-400">
-                    CAD Drawing · {challenge.material}
-                  </div>
-                )}
-                <span className="absolute left-3 top-3 rounded-full bg-slate-900/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
-                  {challenge.difficulty}
+              <div className="mt-7 flex flex-wrap items-center gap-4">
+                <Link
+                  href="/journey"
+                  className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-lime-700 bg-lime-400 px-7 py-3.5 text-sm font-extrabold uppercase tracking-wide text-slate-950 transition hover:bg-lime-300 active:translate-y-0.5 active:border-b-0"
+                >
+                  Start Level 1 Free →
+                </Link>
+                <span className="text-xs font-semibold text-emerald-100/90">
+                  5 Beginner · 8 Mid · 4 Boss levels
                 </span>
               </div>
+            </div>
 
-              <div className="flex flex-1 flex-col p-6">
-                <h3 className="text-lg font-semibold tracking-tight group-hover:text-orange-500">
-                  {challenge.title}
-                </h3>
-                <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                  {challenge.description}
-                </p>
-                <div className="mt-auto flex items-center justify-between pt-5 text-xs font-semibold text-slate-500">
-                  <span>{challenge.material}</span>
-                  <span className="font-mono text-orange-500">
-                    Target {Number(challenge.targetMassG).toFixed(0)} g
-                  </span>
+            {/* Playful Duolingo-style Mini Path Preview */}
+            <div className="grid gap-3 lg:col-span-5">
+              <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-lime-400 font-mono text-base font-black text-slate-950 shadow">
+                  01
                 </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-lime-200">
+                    Foundations · Lv 1–5
+                  </p>
+                  <p className="truncate text-sm font-bold">
+                    Stepped L-Bracket → Split Shaft Clamp
+                  </p>
+                </div>
+                <LockOpen size={18} className="shrink-0 text-lime-300" />
               </div>
-            </Link>
-          ))}
+
+              <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-400 font-mono text-base font-black text-slate-950 shadow">
+                  06
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                    Core Mechanical · Lv 6–13
+                  </p>
+                  <p className="truncate text-sm font-bold">
+                    18-Tooth Spur Gear, Pipe Elbow &amp; Lofts
+                  </p>
+                </div>
+                <Flame size={18} className="shrink-0 text-amber-300" />
+              </div>
+
+              <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-400 font-mono text-base font-black text-slate-950 shadow">
+                  17
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-rose-200">
+                    Final Boss · Lv 14–17
+                  </p>
+                  <p className="truncate text-sm font-bold">
+                    U-Manifold &amp; Full Engine Piston
+                  </p>
+                </div>
+                <Trophy size={18} className="shrink-0 text-rose-200" />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 3. FULL-SECTION MONTHLY GALLERY THEMES */}
+      {/* 3. FULL-SECTION MODELLING CHALLENGES (only when calibrated challenges exist) */}
+      {challenges.length > 0 && (
+        <section id="challenges" className="mx-auto max-w-7xl px-6 pb-24 pt-4">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-orange-500">
+                Timed CAD sprints
+              </p>
+              <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+                Modelling challenges
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-400">
+                Read the orthographic drawing, model the part to target mass, and
+                submit your STL to climb the global standings.
+              </p>
+            </div>
+            <Link
+              href="/challenges"
+              className="inline-flex w-fit rounded-full bg-orange-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-600"
+            >
+              All challenges ↗
+            </Link>
+          </div>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {challenges.map((challenge) => (
+              <Link
+                key={challenge.id}
+                href={`/challenges/${challenge.slug}`}
+                className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  {challenge.drawingUrl ? (
+                    <Image
+                      src={challenge.drawingUrl}
+                      alt={`${challenge.title} orthographic drawing`}
+                      fill
+                      unoptimized
+                      sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                      className="object-contain p-3 transition duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="grid h-full place-items-center text-xs font-mono uppercase tracking-widest text-slate-400">
+                      CAD Drawing · {challenge.material}
+                    </div>
+                  )}
+                  <span className="absolute left-3 top-3 rounded-full bg-slate-900/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
+                    {challenge.difficulty}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col p-6">
+                  <h3 className="text-lg font-semibold tracking-tight group-hover:text-orange-500">
+                    {challenge.title}
+                  </h3>
+                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
+                    {challenge.description}
+                  </p>
+                  <div className="mt-auto flex items-center justify-between pt-5 text-xs font-semibold text-slate-500">
+                    <span>{challenge.material}</span>
+                    <span className="font-mono text-orange-500">
+                      Target {Number(challenge.targetMassG).toFixed(0)} g
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 4. FULL-SECTION MONTHLY GALLERY THEMES */}
       <section
         id="themes"
         className="bg-white px-6 py-24 dark:bg-slate-900/40"

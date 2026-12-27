@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { attemptsTable, challengesTable, gallerySubmissionsTable, galleryThemesTable } from "@/db/schema";
 import { getGlobalLeaderboard } from "@/lib/challenges/queries";
@@ -54,11 +54,30 @@ export async function getLandingCommunityData(): Promise<LandingCommunityData> {
   const [themes, standings, activeChallenges, recentVerified] = await Promise.all([
     listThemesWithPreview(),
     getGlobalLeaderboard("all"),
-    db.select().from(challengesTable).where(eq(challengesTable.isActive, true)).orderBy(desc(challengesTable.createdAt)).limit(6),
-    db.select({ id: attemptsTable.id, displayName: attemptsTable.displayName, challengeTitle: challengesTable.title, challengeSlug: challengesTable.slug })
-      .from(attemptsTable).innerJoin(challengesTable, eq(attemptsTable.challengeId, challengesTable.id))
+    db
+      .select()
+      .from(challengesTable)
+      .where(
+        and(
+          eq(challengesTable.isActive, true),
+          eq(challengesTable.calibrated, true),
+          ne(challengesTable.mode, "journey"),
+        ),
+      )
+      .orderBy(desc(challengesTable.createdAt))
+      .limit(6),
+    db
+      .select({
+        id: attemptsTable.id,
+        displayName: attemptsTable.displayName,
+        challengeTitle: challengesTable.title,
+        challengeSlug: challengesTable.slug,
+      })
+      .from(attemptsTable)
+      .innerJoin(challengesTable, eq(attemptsTable.challengeId, challengesTable.id))
       .where(and(eq(attemptsTable.status, "verified"), eq(attemptsTable.massValid, true)))
-      .orderBy(desc(attemptsTable.submittedAt)).limit(3),
+      .orderBy(desc(attemptsTable.submittedAt))
+      .limit(3),
   ]);
   const levels = await getLeaderboardRankLevels(standings.slice(0, 8));
   const formattedThemes = themes.slice(0, 6).map((t) => ({
@@ -84,14 +103,17 @@ export async function getLandingCommunityData(): Promise<LandingCommunityData> {
     drawingUrl: c.drawingSvgKey ? publicUrl(c.drawingSvgKey) : null,
   }));
   const events: LandingCommunityData["events"] = [
-    ...formattedThemes.filter((t) => t.submissionsOpen).slice(0, 2).map((t) => ({
-      id: `theme-${t.id}`,
-      type: "theme" as const,
-      badge: "Submissions Open",
-      title: `${t.monthLabel}: ${t.title}`,
-      subtitle: `${t.count} published ${t.count === 1 ? "entry" : "entries"} · Share your render or 3D model`,
-      href: `/gallery/${t.slug}`,
-    })),
+    ...formattedThemes
+      .filter((t) => t.submissionsOpen)
+      .slice(0, 2)
+      .map((t) => ({
+        id: `theme-${t.id}`,
+        type: "theme" as const,
+        badge: "Submissions Open",
+        title: `${t.monthLabel}: ${t.title}`,
+        subtitle: `${t.count} published ${t.count === 1 ? "entry" : "entries"} · Share your render or 3D model`,
+        href: `/gallery/${t.slug}`,
+      })),
     ...formattedChallenges.slice(0, 2).map((c) => ({
       id: `challenge-${c.id}`,
       type: "challenge" as const,
