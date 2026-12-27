@@ -1,4 +1,4 @@
-// Pure leaderboard logic for modelling challenges and community gallery points.
+// Pure leaderboard logic for modelling challenges, weekly rollups, and community gallery points.
 // No I/O, no framework imports, so it can be unit tested and reused on the server and in the UI.
 
 export type AttemptStatus =
@@ -37,6 +37,19 @@ export type GallerySubmissionRecord = {
   featured: boolean;
   publishedAt: Date | string | null;
   createdAt: Date | string;
+};
+
+/**
+ * Snapshot of weekly leaderboard points released to the Global Leaderboard
+ * at the end of a completed month.
+ */
+export type ReleasedWeeklyAwardRecord = {
+  participantKey: string;
+  displayName: string;
+  isGuest: boolean;
+  points: number;
+  elapsedMs: number;
+  releasedAt: Date | string | null;
 };
 
 export type LeaderboardPeriod = "all" | "month";
@@ -186,10 +199,10 @@ export function pointsForRank(rank: number): number {
 }
 
 /**
- * Global leaderboard: sum of points from each challenge's leaderboard PLUS
- * points for published gallery submissions (retroactively counting all published designs).
- * Tie tests: more points, then more challenges completed, then more gallery submissions,
- * then lower total challenge time.
+ * Global leaderboard: sum of points from standalone challenges, released
+ * end-of-month weekly challenge awards, AND published gallery submissions.
+ * Tie tests: more points, then more challenges completed, then more gallery
+ * submissions, then lower total challenge time.
  */
 export function buildGlobalLeaderboard(
   attempts: AttemptRecord[],
@@ -197,9 +210,15 @@ export function buildGlobalLeaderboard(
     period?: LeaderboardPeriod;
     now?: Date;
     gallerySubmissions?: GallerySubmissionRecord[];
+    releasedWeeklyAwards?: ReleasedWeeklyAwardRecord[];
   } = {},
 ): GlobalEntry[] {
-  const { period = "all", now = new Date(), gallerySubmissions = [] } = options;
+  const {
+    period = "all",
+    now = new Date(),
+    gallerySubmissions = [],
+    releasedWeeklyAwards = [],
+  } = options;
 
   const byChallenge = new Map<string, AttemptRecord[]>();
   for (const a of attempts) {
@@ -209,12 +228,17 @@ export function buildGlobalLeaderboard(
   }
 
   const totals = new Map<string, Omit<GlobalEntry, "rank">>();
-  for (const list of byChallenge.values()) {
-    for (const entry of buildLeaderboard(list, { period, now })) {
-      const current = totals.get(entry.participantKey) ?? {
-        participantKey: entry.participantKey,
-        displayName: entry.displayName,
-        isGuest: entry.isGuest,
+  const ensure = (
+    participantKey: string,
+    displayName: string,
+    isGuest: boolean,
+  ) => {
+    let current = totals.get(participantKey);
+    if (!current) {
+      current = {
+        participantKey,
+        displayName,
+        isGuest,
         points: 0,
         challengePoints: 0,
         galleryPoints: 0,
@@ -222,13 +246,37 @@ export function buildGlobalLeaderboard(
         gallerySubmissions: 0,
         totalElapsedMs: 0,
       };
+      totals.set(participantKey, current);
+    }
+    return current;
+  };
+
+  for (const list of byChallenge.values()) {
+    for (const entry of buildLeaderboard(list, { period, now })) {
+      const current = ensure(
+        entry.participantKey,
+        entry.displayName,
+        entry.isGuest,
+      );
       const earned = pointsForRank(entry.rank);
       current.points += earned;
       current.challengePoints += earned;
       current.challengesCompleted += 1;
       current.totalElapsedMs += entry.elapsedMs;
-      totals.set(entry.participantKey, current);
     }
+  }
+
+  for (const award of releasedWeeklyAwards) {
+    if (!inPeriod(award.releasedAt, period, now)) continue;
+    const current = ensure(
+      award.participantKey,
+      award.displayName,
+      award.isGuest,
+    );
+    current.points += award.points;
+    current.challengePoints += award.points;
+    current.challengesCompleted += 1;
+    current.totalElapsedMs += award.elapsedMs;
   }
 
   for (const submission of gallerySubmissions) {
@@ -237,22 +285,11 @@ export function buildGlobalLeaderboard(
     if (!inPeriod(timestamp, period, now)) continue;
 
     const participantKey = `u:${submission.userId}`;
-    const current = totals.get(participantKey) ?? {
-      participantKey,
-      displayName: submission.creatorName,
-      isGuest: false,
-      points: 0,
-      challengePoints: 0,
-      galleryPoints: 0,
-      challengesCompleted: 0,
-      gallerySubmissions: 0,
-      totalElapsedMs: 0,
-    };
+    const current = ensure(participantKey, submission.creatorName, false);
     const earned = pointsForGallerySubmission(submission.featured);
     current.points += earned;
     current.galleryPoints += earned;
     current.gallerySubmissions += 1;
-    totals.set(participantKey, current);
   }
 
   const ordered = [...totals.values()].sort(

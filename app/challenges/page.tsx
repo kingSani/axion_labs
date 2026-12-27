@@ -1,22 +1,24 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { challengesTable } from "@/db/schema";
 import Headers from "@/app/components/Headers";
 import { ChallengesWelcomePopup } from "@/app/components/challenges/ChallengeExplainer";
-import { getGlobalLeaderboard } from "@/lib/challenges/queries";
+import {
+  getActiveWeeklyChallenges,
+  getGlobalLeaderboard,
+} from "@/lib/challenges/queries";
 import { getLeaderboardRankLevels } from "@/lib/badges/queries";
 import { LevelPill } from "@/app/components/badges/BadgeShowcase";
-import {
-  formatElapsed,
-} from "@/lib/challenges/leaderboard";
+import { formatElapsed, type LeaderboardEntry } from "@/lib/challenges/leaderboard";
+import { pointsForWeeklyRank, type WeeklyTrack } from "@/lib/challenges/weekly";
 
 export const metadata = {
   title: "Modelling Challenges | Axion Labs",
   description:
-    "Model a part to a target mass as fast as you can and climb the leaderboard.",
+    "Compete in automated weekly CAD challenges across Standard and Standalone Difficult tracks, climb weekly leaderboards, and roll points into the monthly global standings.",
 };
 
 const difficultyStyle: Record<string, string> = {
@@ -25,14 +27,55 @@ const difficultyStyle: Record<string, string> = {
   advanced: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
 };
 
+function WeeklyBoardPreview({
+  entries,
+  track,
+}: {
+  entries: LeaderboardEntry[];
+  track: WeeklyTrack;
+}) {
+  if (entries.length === 0) {
+    return (
+      <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+        No verified runs yet this week. Be the first on the weekly board!
+      </p>
+    );
+  }
+
+  return (
+    <ol className="mt-4 divide-y divide-slate-100 text-xs dark:divide-slate-800">
+      {entries.slice(0, 5).map((entry) => (
+        <li key={entry.attemptId} className="flex items-center justify-between gap-2 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="w-5 font-mono font-bold text-orange-500">
+              #{entry.rank}
+            </span>
+            <span className="truncate font-semibold">{entry.displayName}</span>
+          </div>
+          <span className="shrink-0 font-mono text-slate-600 dark:text-slate-300">
+            {entry.formattedTime} ·{" "}
+            <b>{pointsForWeeklyRank(entry.rank, track)} pts</b>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 async function ChallengeList() {
   await connection();
 
-  const [challenges, global] = await Promise.all([
+  const [weekly, standalone, global] = await Promise.all([
+    getActiveWeeklyChallenges(),
     db
       .select()
       .from(challengesTable)
-      .where(eq(challengesTable.isActive, true))
+      .where(
+        and(
+          eq(challengesTable.isActive, true),
+          eq(challengesTable.mode, "challenge"),
+        ),
+      )
       .orderBy(asc(challengesTable.createdAt)),
     getGlobalLeaderboard("all"),
   ]);
@@ -40,44 +83,199 @@ async function ChallengeList() {
 
   return (
     <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_360px]">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {challenges.length === 0 && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            No challenges are live yet. Check back soon.
-          </p>
-        )}
-        {challenges.map((c) => (
+      <div className="space-y-8">
+        {/* Beginner Journey Banner */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-orange-200 bg-orange-50/70 p-5 dark:border-orange-900/40 dark:bg-orange-950/20">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-600 dark:text-orange-400">
+              New to CAD modelling?
+            </p>
+            <p className="mt-1 text-sm font-semibold">
+              Start the 17-level Zero to Hero Journey with sequential unlocks &amp; daily streaks.
+            </p>
+          </div>
           <Link
-            key={c.id}
-            href={`/challenges/${c.slug}`}
-            className="group rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
+            href="/journey"
+            className="rounded-full bg-orange-500 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-600"
           >
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold capitalize ${difficultyStyle[c.difficulty] ?? difficultyStyle.beginner}`}
-            >
-              {c.difficulty}
-            </span>
-            <h2 className="mt-4 text-lg font-semibold tracking-tight group-hover:text-orange-500">
-              {c.title}
-            </h2>
-            <p className="mt-2 line-clamp-3 text-sm text-slate-500 dark:text-slate-400">
-              {c.description}
-            </p>
-            <p className="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {c.material} ·{" "}
-              {c.randomiseTarget
-                ? "random target"
-                : `${Number(c.targetMassG)} g`}{" "}
-              · ±{Number(c.tolerancePct)}%
-            </p>
+            Open Zero to Hero →
           </Link>
-        ))}
+        </div>
+
+        {/* Automated Weekly Challenges */}
+        <section>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-500">
+                Auto-scheduled every Monday
+              </p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight">
+                Weekly challenges
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Weekly points roll into the Global Leaderboard at month-end
+            </p>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            {/* Standard Weekly Track */}
+            <div className="flex flex-col justify-between rounded-3xl bg-white p-6 shadow-sm dark:bg-slate-900">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    Standard Weekly · Beginner / Mid
+                  </span>
+                  {weekly.standard && (
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {weekly.standard.cycle.weekKey}
+                    </span>
+                  )}
+                </div>
+
+                {weekly.standard ? (
+                  <>
+                    <Link
+                      href={`/challenges/${weekly.standard.challenge.slug}`}
+                      className="mt-4 block text-lg font-semibold tracking-tight hover:text-orange-500"
+                    >
+                      {weekly.standard.challenge.title}
+                    </Link>
+                    <p className="mt-2 line-clamp-3 text-sm text-slate-500 dark:text-slate-400">
+                      {weekly.standard.challenge.description}
+                    </p>
+                    <p className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {weekly.standard.challenge.material} ·{" "}
+                      {Number(weekly.standard.challenge.targetMassG)} g · ±
+                      {Number(weekly.standard.challenge.tolerancePct)}%
+                    </p>
+                    <WeeklyBoardPreview
+                      entries={weekly.standard.leaderboard}
+                      track="standard"
+                    />
+                  </>
+                ) : (
+                  <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                    Next Standard Weekly drawing activates once at least one
+                    Standard pool drawing is calibrated in Admin.
+                  </p>
+                )}
+              </div>
+
+              {weekly.standard && (
+                <Link
+                  href={`/challenges/${weekly.standard.challenge.slug}`}
+                  className="mt-5 inline-flex w-fit rounded-full bg-orange-500 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-600"
+                >
+                  Compete in Standard →
+                </Link>
+              )}
+            </div>
+
+            {/* Standalone Difficult Track */}
+            <div className="flex flex-col justify-between rounded-3xl border border-rose-200/70 bg-white p-6 shadow-sm dark:border-rose-900/40 dark:bg-slate-900">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex rounded-full bg-rose-500/10 px-3 py-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    Standalone Difficult · 1.5× Points
+                  </span>
+                  {weekly.difficult && (
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {weekly.difficult.cycle.weekKey}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  Optional advanced track for confident CAD builders.
+                </p>
+
+                {weekly.difficult ? (
+                  <>
+                    <Link
+                      href={`/challenges/${weekly.difficult.challenge.slug}`}
+                      className="mt-3 block text-lg font-semibold tracking-tight hover:text-orange-500"
+                    >
+                      {weekly.difficult.challenge.title}
+                    </Link>
+                    <p className="mt-2 line-clamp-3 text-sm text-slate-500 dark:text-slate-400">
+                      {weekly.difficult.challenge.description}
+                    </p>
+                    <p className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {weekly.difficult.challenge.material} ·{" "}
+                      {Number(weekly.difficult.challenge.targetMassG)} g · ±
+                      {Number(weekly.difficult.challenge.tolerancePct)}%
+                    </p>
+                    <WeeklyBoardPreview
+                      entries={weekly.difficult.leaderboard}
+                      track="difficult"
+                    />
+                  </>
+                ) : (
+                  <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                    Next Standalone Difficult drawing activates once a Difficult
+                    pool drawing is calibrated in Admin.
+                  </p>
+                )}
+              </div>
+
+              {weekly.difficult && (
+                <Link
+                  href={`/challenges/${weekly.difficult.challenge.slug}`}
+                  className="mt-5 inline-flex w-fit rounded-full bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-600 dark:bg-rose-600 dark:hover:bg-rose-500"
+                >
+                  Take on Difficult →
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Evergreen / Standalone Challenges */}
+        {standalone.length > 0 && (
+          <section>
+            <h2 className="mb-4 text-lg font-bold tracking-tight">
+              Open practice challenges
+            </h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              {standalone.map((c) => (
+                <Link
+                  key={c.id}
+                  href={`/challenges/${c.slug}`}
+                  className="group rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
+                >
+                  <span
+                    className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold capitalize ${difficultyStyle[c.difficulty] ?? difficultyStyle.beginner}`}
+                  >
+                    {c.difficulty}
+                  </span>
+                  <h3 className="mt-4 text-lg font-semibold tracking-tight group-hover:text-orange-500">
+                    {c.title}
+                  </h3>
+                  <p className="mt-2 line-clamp-3 text-sm text-slate-500 dark:text-slate-400">
+                    {c.description}
+                  </p>
+                  <p className="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    {c.material} ·{" "}
+                    {c.randomiseTarget
+                      ? "random target"
+                      : `${Number(c.targetMassG)} g`}{" "}
+                    · ±{Number(c.tolerancePct)}%
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
+      {/* Global Leaderboard Sidebar */}
       <aside className="h-fit rounded-3xl bg-white p-5 shadow-sm sm:p-7 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold tracking-tight">Overall standings</h2>
         </div>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Weekly challenge points are added at the end of each month.
+        </p>
         {global.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
             No results yet.
@@ -110,7 +308,10 @@ async function ChallengeList() {
                   </span>
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-semibold">
                     {userId ? (
-                      <Link href={`/creators/${userId}`} className="hover:text-orange-500">
+                      <Link
+                        href={`/creators/${userId}`}
+                        className="hover:text-orange-500"
+                      >
                         {entry.displayName}
                       </Link>
                     ) : (
@@ -172,8 +373,7 @@ export default function ChallengesPage() {
         <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
           Model a part to a target mass as fast as you can. Your screen is
           recorded and timed by our server, and the fastest verified times top
-          the leaderboard. Sign in to compete and record your times on the
-          leaderboard.
+          the weekly leaderboard.
         </p>
         <ChallengesWelcomePopup />
         <Suspense fallback={<ListLoading />}>

@@ -8,6 +8,7 @@ import { fail } from "@/lib/challenges/http";
 import { MODEL_UPLOAD_GRACE_MS } from "@/lib/challenges/constants";
 import { checkMass, computeMass, MAX_STL_BYTES, StlError } from "@/lib/challenges/stl-mass";
 import { notifyChallengeSubmitted } from "@/lib/email/notifications";
+import { recordDailyStreakActivity } from "@/lib/journey/queries";
 
 function addFlag(type: string, detail?: string) {
   const entry = [{ type, at: new Date().toISOString(), detail }];
@@ -124,6 +125,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       modelFileHash: hash,
     })
     .where(and(eq(attemptsTable.id, id), eq(attemptsTable.status, "submitted")));
+
+  if (finalStatus === "verified" && attempt.userId) {
+    await recordDailyStreakActivity(attempt.userId);
+  }
 
   after(() =>
     notifyChallengeSubmitted({

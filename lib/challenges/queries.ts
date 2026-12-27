@@ -1,11 +1,13 @@
 import "server-only";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import {
   attemptsTable,
   challengesTable,
   gallerySubmissionsTable,
   userInNeonAuth,
+  weeklyCyclesTable,
+  weeklyPointAwardsTable,
 } from "@/db/schema";
 import {
   buildGlobalLeaderboard,
@@ -13,6 +15,7 @@ import {
   type AttemptRecord,
   type GallerySubmissionRecord,
   type LeaderboardPeriod,
+  type ReleasedWeeklyAwardRecord,
 } from "./leaderboard";
 import { INVALIDATING_FLAGS } from "./constants";
 
@@ -37,7 +40,7 @@ function toRecord(row: typeof attemptsTable.$inferSelect): AttemptRecord {
   };
 }
 
-async function verifiedRecords(challengeId?: string) {
+export async function verifiedRecords(challengeId?: string) {
   if (challengeId) {
     const rows = await db
       .select()
@@ -51,6 +54,9 @@ async function verifiedRecords(challengeId?: string) {
     return rows.map(toRecord);
   }
 
+  // Only standalone ("challenge" mode) active challenges count live on the global
+  // leaderboard. Weekly challenges accumulate in weekly_point_awards and roll
+  // into the global leaderboard at the end of each month.
   const rows = await db
     .select({ attempt: attemptsTable })
     .from(attemptsTable)
@@ -59,9 +65,28 @@ async function verifiedRecords(challengeId?: string) {
       and(
         eq(attemptsTable.status, "verified"),
         eq(challengesTable.isActive, true),
+        eq(challengesTable.mode, "challenge"),
       ),
     );
   return rows.map((row) => toRecord(row.attempt));
+}
+
+async function releasedWeeklyAwardRecords(): Promise<
+  ReleasedWeeklyAwardRecord[]
+> {
+  const rows = await db
+    .select()
+    .from(weeklyPointAwardsTable)
+    .where(eq(weeklyPointAwardsTable.releasedToGlobal, true));
+
+  return rows.map((row) => ({
+    participantKey: row.participantKey,
+    displayName: row.displayName,
+    isGuest: row.isGuest,
+    points: row.points,
+    elapsedMs: row.elapsedMs,
+    releasedAt: row.releasedAt ?? row.createdAt,
+  }));
 }
 
 async function publishedGalleryRecords(): Promise<GallerySubmissionRecord[]> {
@@ -104,9 +129,47 @@ export async function getChallengeLeaderboard(
 }
 
 export async function getGlobalLeaderboard(period: LeaderboardPeriod = "all") {
-  const [attempts, gallerySubmissions] = await Promise.all([
+  const [attempts, gallerySubmissions, releasedWeeklyAwards] = await Promise.all([
     verifiedRecords(),
     publishedGalleryRecords(),
+    releasedWeeklyAwardRecords(),
   ]);
-  return buildGlobalLeaderboard(attempts, { period, gallerySubmissions });
+  return buildGlobalLeaderboard(attempts, {
+    period,
+    gallerySubmissions,
+    releasedWeeklyAwards,
+  });
+}
+
+export async function getActiveWeeklyChallenges() {
+  const rows = await db
+    .select({
+      cycle: weeklyCyclesTable,
+      challenge: challengesTable,
+    })
+    .from(weeklyCyclesTable)
+    .innerJoin(
+      challengesTable,
+      eq(weeklyCyclesTable.challengeId, challengesTable.id),
+    )
+    .where(eq(weeklyCyclesTable.status, "active"))
+    .orderBy(desc(weeklyCyclesTable.startsAt));
+
+  const enriched = await Promise.all(
+    rows.map(async ({ cycle, challenge }) => {
+      const allAttempts = await verifiedRecords(challenge.id);
+      const inWindow = allAttempts.filter((a) => {
+        if (!a.submittedAt) return false;
+        const ts = new Date(a.submittedAt).getTime();
+        return ts >= cycle.startsAt.getTime() && ts < cycle.endsAt.getTime();
+      });
+      const leaderboard = buildLeaderboard(inWindow, { period: "all" });
+      return { cycle, challenge, leaderboard };
+    }),
+  );
+
+  return {
+    standard: enriched.find((item) => item.cycle.track === "standard") ?? null,
+    difficult: enriched.find((item) => item.cycle.track === "difficult") ?? null,
+  };
 }

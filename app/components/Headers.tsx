@@ -15,6 +15,7 @@ const navLinks: (
   {
     label: "Community",
     children: [
+      { href: "/journey", label: "Zero to Hero" },
       { href: "/challenges", label: "Challenges" },
       { href: "/gallery", label: "Gallery" },
       { href: "/gallery#themes", label: "Monthly themes" },

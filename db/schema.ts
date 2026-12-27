@@ -11,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -25,6 +26,14 @@ export const userInNeonAuth = neonAuth.table("user", {
 });
 
 export type StaffRole = "operations" | "content";
+
+export type ChallengeMode =
+  | "challenge"
+  | "journey"
+  | "weekly_standard"
+  | "weekly_difficult";
+
+export type WeeklyTrack = "standard" | "difficult";
 
 // Super-admins are bootstrapped from ADMIN_EMAILS; this table stores scoped staff.
 export const adminRolesTable = pgTable("admin_roles", {
@@ -140,7 +149,7 @@ export const quoteRequestsTable = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Modelling challenges
+// Modelling challenges, Zero-to-Hero Journey & Automated Weekly Challenges
 // ---------------------------------------------------------------------------
 
 export const challengesTable = pgTable(
@@ -152,6 +161,12 @@ export const challengesTable = pgTable(
     description: text("description").notNull(),
     drawingSvgKey: text("drawing_svg_key"),
     difficulty: text("difficulty").notNull().default("beginner"),
+    // "challenge" (standalone), "journey" (Zero to Hero), "weekly_standard", "weekly_difficult"
+    mode: text("mode").$type<ChallengeMode>().notNull().default("challenge"),
+    journeyLevel: integer("journey_level"),
+    skillFocus: text("skill_focus"),
+    drawingNumber: text("drawing_number"),
+    sourcePack: text("source_pack"),
     material: text("material").notNull(),
     // Fixed per challenge so the target mass is unambiguous: mass = volume x density.
     densityGCm3: numeric("density_g_cm3", { precision: 8, scale: 4 }).notNull(),
@@ -159,6 +174,8 @@ export const challengesTable = pgTable(
       precision: 12,
       scale: 3,
     }).notNull(),
+    // True once targetMassG has been calibrated from a reference STL (or manually verified).
+    calibrated: boolean("calibrated").notNull().default(false),
     tolerancePct: numeric("tolerance_pct", { precision: 5, scale: 2 })
       .notNull()
       .default("2.00"),
@@ -166,12 +183,21 @@ export const challengesTable = pgTable(
     randomiseTarget: boolean("randomise_target").notNull().default(false),
     randomisePct: integer("randomise_pct").notNull().default(10),
     isActive: boolean("is_active").notNull().default(true),
+    lastScheduledAt: timestamp("last_scheduled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
   },
   (table) => ({
     activeIdx: index("modelling_challenges_active_idx").on(table.isActive),
+    modeIdx: index("modelling_challenges_mode_idx").on(
+      table.mode,
+      table.calibrated,
+      table.lastScheduledAt,
+    ),
+    journeyLevelIdx: uniqueIndex("modelling_challenges_journey_level_idx").on(
+      table.journeyLevel,
+    ),
   }),
 );
 
@@ -246,6 +272,125 @@ export const attemptChunksTable = pgTable(
   },
   (table) => ({
     pk: primaryKey({ columns: [table.attemptId, table.chunkIndex] }),
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Zero-to-Hero Journey progress & daily streaks
+// ---------------------------------------------------------------------------
+
+export const journeyProgressTable = pgTable(
+  "journey_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userInNeonAuth.id, { onDelete: "cascade" }),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challengesTable.id, { onDelete: "cascade" }),
+    level: integer("level").notNull(),
+    // "watertight_only" (flexible validation) | "mass_verified" (calibrated target mass)
+    validationMode: text("validation_mode").notNull().default("watertight_only"),
+    submittedMassG: numeric("submitted_mass_g", { precision: 12, scale: 3 }),
+    volumeCm3: numeric("volume_cm3", { precision: 12, scale: 3 }),
+    modelFileHash: text("model_file_hash"),
+    completedAt: timestamp("completed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.challengeId] }),
+    userLevelIdx: index("journey_progress_user_level_idx").on(
+      table.userId,
+      table.level,
+    ),
+  }),
+);
+
+export const userStreaksTable = pgTable("user_streaks", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => userInNeonAuth.id, { onDelete: "cascade" }),
+  currentStreak: integer("current_streak").notNull().default(0),
+  longestStreak: integer("longest_streak").notNull().default(0),
+  // UTC calendar date string "YYYY-MM-DD" of most recent verified activity.
+  lastActivityDate: text("last_activity_date"),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Automated weekly challenge cycles & monthly global leaderboard rollup
+// ---------------------------------------------------------------------------
+
+export const weeklyCyclesTable = pgTable(
+  "weekly_cycles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    // ISO week key e.g. "2026-W52"
+    weekKey: text("week_key").notNull(),
+    // Calendar month key e.g. "2026-12" used for end-of-month global rollup
+    monthKey: text("month_key").notNull(),
+    track: text("track").$type<WeeklyTrack>().notNull(),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challengesTable.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    // "active" | "closed"
+    status: text("status").notNull().default("active"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    weekTrackUniq: uniqueIndex("weekly_cycles_week_track_idx").on(
+      table.weekKey,
+      table.track,
+    ),
+    statusEndsIdx: index("weekly_cycles_status_ends_idx").on(
+      table.status,
+      table.endsAt,
+    ),
+  }),
+);
+
+export const weeklyPointAwardsTable = pgTable(
+  "weekly_point_awards",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    cycleId: uuid("cycle_id")
+      .notNull()
+      .references(() => weeklyCyclesTable.id, { onDelete: "cascade" }),
+    weekKey: text("week_key").notNull(),
+    monthKey: text("month_key").notNull(),
+    track: text("track").$type<WeeklyTrack>().notNull(),
+    participantKey: text("participant_key").notNull(),
+    userId: uuid("user_id").references(() => userInNeonAuth.id, {
+      onDelete: "set null",
+    }),
+    displayName: text("display_name").notNull(),
+    isGuest: boolean("is_guest").notNull().default(false),
+    rank: integer("rank").notNull(),
+    points: integer("points").notNull(),
+    elapsedMs: integer("elapsed_ms").notNull(),
+    // Held as false during the month and flipped to true at month-end rollup.
+    releasedToGlobal: boolean("released_to_global").notNull().default(false),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    cycleParticipantUniq: uniqueIndex(
+      "weekly_point_awards_cycle_participant_idx",
+    ).on(table.cycleId, table.participantKey),
+    monthReleaseIdx: index("weekly_point_awards_month_release_idx").on(
+      table.monthKey,
+      table.releasedToGlobal,
+    ),
   }),
 );
 

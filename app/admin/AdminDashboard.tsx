@@ -71,7 +71,7 @@ const columns: Record<Resource, string[]> = {
   transactions: ["customerEmail", "productTitle", "totalKobo", "paystackReference", "paymentChannel", "paidAt", "status"],
   quotes: ["customerEmail", "productTitle", "quantity", "request", "status", "createdAt"],
   products: ["title", "slug", "category", "published", "updatedAt"],
-  challenges: ["title", "slug", "difficulty", "material", "targetMassG", "isActive"],
+  challenges: ["title", "mode", "difficulty", "material", "targetMassG", "calibrated", "isActive"],
   themes: ["title", "monthKey", "slug", "submissionsOpen"],
   gallery: ["title", "creatorName", "themeTitle", "status", "featured", "createdAt"],
   attempts: ["challengeTitle", "displayName", "status", "reviewStatus", "chunkCount", "elapsedMs"],
@@ -102,6 +102,50 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   const [themeThumbnailFile, setThemeThumbnailFile] = useState<File | null>(null);
   const [challengeDrawingFile, setChallengeDrawingFile] = useState<File | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
+  const [calibratingId, setCalibratingId] = useState<string | null>(null);
+  const [rotatingWeekly, setRotatingWeekly] = useState(false);
+
+  async function calibrateChallengeStl(row: Row, file: File) {
+    const id = rowId(row);
+    setCalibratingId(id);
+    setError("");
+    setNotice("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`/api/admin/challenges/${id}/calibrate`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error ?? "Could not calibrate from reference STL.");
+      setNotice(`Calibrated "${String(row.title)}" → ${payload.targetMassG} g (${payload.volumeCm3} cm³).`);
+      setReloadCount((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not calibrate from reference STL.");
+    } finally {
+      setCalibratingId(null);
+    }
+  }
+
+  async function rotateWeeklyNow() {
+    setRotatingWeekly(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/cron/rotate-weekly-challenges", { method: "POST" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error ?? "Could not rotate weekly challenges.");
+      setNotice(
+        `Weekly rotation (${payload.weekKey}): Standard=${payload.scheduled?.standard ?? "none (calibrate pool)"}, Difficult=${payload.scheduled?.difficult ?? "none (calibrate pool)"}, released ${payload.releasedMonthlyAwards ?? 0} monthly awards.`,
+      );
+      setReloadCount((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rotate weekly challenges.");
+    } finally {
+      setRotatingWeekly(false);
+    }
+  }
 
   const current = resources.find((item) => item.id === resource)!;
   const editableFields = (fields[resource] ?? []).filter((field) => !field.createOnly || !editing);
@@ -382,6 +426,15 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
               <button onClick={() => setReloadCount((value) => value + 1)} className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold dark:border-slate-700">
                 Refresh
               </button>
+              {resource === "challenges" && (
+                <button
+                  onClick={() => void rotateWeeklyNow()}
+                  disabled={rotatingWeekly}
+                  className="rounded-full border border-orange-300 px-4 py-2 text-xs font-semibold text-orange-600 hover:bg-orange-50 disabled:opacity-50 dark:border-orange-700 dark:text-orange-400 dark:hover:bg-orange-950/40"
+                >
+                  {rotatingWeekly ? "Rotating…" : "Rotate weekly now"}
+                </button>
+              )}
               {canCreate && (
                 <button onClick={startCreate} className="rounded-full bg-orange-500 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600">
                   {createLabel}
@@ -619,6 +672,22 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                         ))}
                         <td className="px-4 py-3">
                           <div className="flex gap-2">
+                            {resource === "challenges" && (
+                              <label className="cursor-pointer rounded-full border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40">
+                                {calibratingId === rowId(row) ? "Calibrating…" : "Calibrate STL"}
+                                <input
+                                  type="file"
+                                  accept=".stl"
+                                  className="hidden"
+                                  disabled={calibratingId === rowId(row)}
+                                  onChange={(event) => {
+                                    const file = event.target.files?.[0];
+                                    if (file) void calibrateChallengeStl(row, file);
+                                    event.target.value = "";
+                                  }}
+                                />
+                              </label>
+                            )}
                             {fields[resource] && <button onClick={() => startEdit(row)} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Edit</button>}
                             {canDelete && (
                               <button onClick={() => void remove(row)} className="rounded-full border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:border-rose-900">
