@@ -611,23 +611,23 @@ export default function GalleryPage() {
         <Headers />
       </Suspense>
       <div className="mx-auto max-w-7xl px-6 pb-24 pt-8">
-        {/* Sleek, grounded dark-slate gallery hero with warm accent */}
-        <div className="flex flex-col justify-between gap-6 rounded-[2rem] border-2 border-slate-800 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-7 text-white shadow-lg sm:flex-row sm:items-end sm:p-9">
+        {/* Vibrant Gallery Hero */}
+        <div className="flex flex-col justify-between gap-6 rounded-[2rem] bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 p-7 text-white shadow-lg sm:flex-row sm:items-end sm:p-9">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-orange-300">
-              Community Showcase
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] backdrop-blur">
+              🎨 Community Showcase
             </span>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">
               Community gallery
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">
+            <p className="mt-2 max-w-2xl text-sm font-medium text-white/90 sm:text-base">
               A new theme every month. Browse community designs, spin the 3D
               models, and share your own work.
             </p>
           </div>
           <Link
             href="/gallery/submit"
-            className="inline-flex w-fit shrink-0 items-center rounded-2xl border-b-4 border-orange-700 bg-orange-500 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white transition hover:bg-orange-400 active:translate-y-0.5 active:border-b-0"
+            className="inline-flex w-fit shrink-0 items-center rounded-2xl border-b-4 border-lime-700 bg-lime-400 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-slate-950 transition hover:bg-lime-300 active:translate-y-0.5 active:border-b-0"
           >
             Submit your design →
           </Link>
@@ -1275,15 +1275,15 @@ export default async function CommunitySection() {
         className="bg-white px-6 py-24 dark:bg-slate-900/40"
       >
         <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col justify-between gap-6 rounded-[2rem] border-2 border-slate-200 bg-slate-50 p-7 md:flex-row md:items-end sm:p-9 dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-col justify-between gap-6 rounded-[2rem] bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 p-7 text-white shadow-lg md:flex-row md:items-end sm:p-9">
             <div>
-              <p className="inline-flex rounded-full bg-orange-500/15 px-3 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
-                Community gallery
+              <p className="inline-flex rounded-full bg-white/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] backdrop-blur">
+                🎨 Community gallery
               </p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Monthly design themes
               </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
+              <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-white/90">
                 A new theme every month. Browse community designs, spin the 3D
                 models, and share your own work.
               </p>
@@ -1291,13 +1291,13 @@ export default async function CommunitySection() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/gallery/submit"
-                className="inline-flex rounded-2xl border-b-4 border-orange-700 bg-orange-500 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-orange-400 active:translate-y-0.5 active:border-b-0"
+                className="inline-flex rounded-2xl border-b-4 border-lime-700 bg-lime-400 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-slate-950 transition hover:bg-lime-300 active:translate-y-0.5 active:border-b-0"
               >
                 Submit your design →
               </Link>
               <Link
                 href="/gallery"
-                className="inline-flex rounded-2xl border-2 border-slate-300 bg-white px-6 py-3 text-xs font-extrabold uppercase tracking-wide transition hover:border-orange-500 hover:text-orange-500 dark:border-slate-700 dark:bg-slate-900"
+                className="inline-flex rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/20"
               >
                 Explore gallery ↗
               </Link>
