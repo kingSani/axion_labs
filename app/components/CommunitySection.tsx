@@ -353,106 +353,157 @@ export default async function CommunitySection() {
         </section>
       )}
 
-      {/* 4. FULL-SECTION MONTHLY GALLERY THEMES (Tactile cards, clean wording) */}
-      <section
-        id="themes"
-        className="bg-white px-6 py-24 dark:bg-slate-900/40"
-      >
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col justify-between gap-6 rounded-[2rem] bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 p-7 text-white shadow-lg md:flex-row md:items-end sm:p-9">
-            <div>
-              <p className="inline-flex rounded-full bg-white/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] backdrop-blur">
-                🎨 Community gallery
-              </p>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                Monthly design themes
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-white/90">
-                A new theme every month. Browse community designs, spin the 3D
-                models, and share your own work.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href="/gallery/submit"
-                className="inline-flex rounded-2xl border-b-4 border-lime-700 bg-lime-400 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-slate-950 transition hover:bg-lime-300 active:translate-y-0.5 active:border-b-0"
-              >
-                Submit your design →
-              </Link>
-              <Link
-                href="/gallery"
-                className="inline-flex rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/20"
-              >
-                Explore gallery ↗
-              </Link>
-            </div>
-          </div>
+      {/* 4. SINGULAR MONTHLY DESIGN THEME SHOWCASE (ambient thumbnail-matched backdrop) */}
+      {(() => {
+        const featuredTheme =
+          themes.find((t) => t.submissionsOpen) ?? themes[0] ?? null;
+        if (!featuredTheme) return null;
+        const pastThemes = themes
+          .filter((t) => t.id !== featuredTheme.id)
+          .slice(0, 3);
 
-          <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {themes.map((theme) => (
-              <Link
-                key={theme.id}
-                href={`/gallery/${theme.slug}`}
-                className={`group flex flex-col overflow-hidden rounded-[2rem] border-2 bg-slate-50 shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:bg-slate-950 ${
-                  theme.submissionsOpen
-                    ? "border-orange-300/80 hover:border-orange-500 dark:border-orange-700/60"
-                    : "border-slate-200/80 hover:border-orange-400 dark:border-slate-800"
-                }`}
-              >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
-                  {theme.thumbnailUrl ? (
+        return (
+          <section
+            id="themes"
+            className="bg-white px-6 py-24 dark:bg-slate-900/40"
+          >
+            <div className="mx-auto max-w-7xl">
+              <div className="relative overflow-hidden rounded-[2rem] border-2 border-slate-900/15 bg-slate-950 p-7 text-white shadow-2xl sm:p-10 lg:p-12 dark:border-white/10">
+                {/* Ambient background color wash derived from the theme thumbnail */}
+                {featuredTheme.thumbnailUrl ? (
+                  <>
                     <Image
-                      src={theme.thumbnailUrl}
-                      alt={theme.title}
+                      src={featuredTheme.thumbnailUrl}
+                      alt=""
+                      aria-hidden="true"
                       fill
                       unoptimized
-                      sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                      className="object-cover transition duration-300 group-hover:scale-105"
+                      sizes="100vw"
+                      className="pointer-events-none scale-125 object-cover opacity-85 blur-3xl saturate-150"
                     />
-                  ) : (
-                    <div className="grid h-full place-items-center text-xs font-extrabold uppercase tracking-widest text-slate-400">
-                      {theme.monthLabel}
-                    </div>
-                  )}
-                  <div className="absolute left-3 top-3 flex gap-2">
-                    <span className="rounded-full bg-slate-950/80 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white backdrop-blur">
-                      {theme.monthLabel}
-                    </span>
-                    {theme.submissionsOpen && (
-                      <span className="rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow">
-                        Open
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-950/80 via-slate-950/60 to-slate-950/85"
+                    />
+                  </>
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500"
+                  />
+                )}
+
+                <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+                  {/* Left: Unified Header + Active Theme Details */}
+                  <div className="lg:col-span-7">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="inline-flex rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-white backdrop-blur">
+                        Monthly design theme
                       </span>
-                    )}
+                      <span className="rounded-full bg-slate-950/60 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white/90 backdrop-blur">
+                        {featuredTheme.monthLabel}
+                      </span>
+                      {featuredTheme.submissionsOpen && (
+                        <span className="rounded-full bg-emerald-500 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow">
+                          Open
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-5xl">
+                      {featuredTheme.title}
+                    </h2>
+                    <p className="mt-3 max-w-xl text-sm leading-7 text-white/85 sm:text-base">
+                      {featuredTheme.description}
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-bold text-white/80">
+                      <span>
+                        {featuredTheme.count} published{" "}
+                        {featuredTheme.count === 1 ? "design" : "designs"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Heart
+                          size={13}
+                          aria-hidden="true"
+                          className={
+                            featuredTheme.likeCount > 0
+                              ? "fill-orange-400 text-orange-400"
+                              : "text-white/60"
+                          }
+                        />
+                        {featuredTheme.likeCount}
+                      </span>
+                    </div>
+
+                    <div className="mt-7 flex flex-wrap items-center gap-3">
+                      {featuredTheme.submissionsOpen && (
+                        <Link
+                          href="/gallery/submit"
+                          className="inline-flex rounded-2xl border-b-4 border-orange-700 bg-orange-500 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-orange-400 active:translate-y-0.5 active:border-b-0"
+                        >
+                          Submit your design →
+                        </Link>
+                      )}
+                      <Link
+                        href={`/gallery/${featuredTheme.slug}`}
+                        className="inline-flex rounded-2xl border-2 border-white/30 bg-white/10 px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/20"
+                      >
+                        View theme
+                      </Link>
+                      <Link
+                        href="/gallery"
+                        className="inline-flex rounded-2xl px-4 py-3 text-xs font-extrabold uppercase tracking-wide text-white/85 transition hover:text-white"
+                      >
+                        All themes ↗
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Right: Framed Thumbnail Preview */}
+                  <div className="lg:col-span-5">
+                    <Link
+                      href={`/gallery/${featuredTheme.slug}`}
+                      className="group relative block aspect-[16/10] w-full overflow-hidden rounded-3xl border-2 border-white/25 bg-slate-900/60 shadow-2xl transition hover:-translate-y-1 hover:border-white/50"
+                    >
+                      {featuredTheme.thumbnailUrl ? (
+                        <Image
+                          src={featuredTheme.thumbnailUrl}
+                          alt={featuredTheme.title}
+                          fill
+                          unoptimized
+                          sizes="(min-width: 1024px) 40vw, 100vw"
+                          className="object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="grid h-full place-items-center text-xs font-extrabold uppercase tracking-widest text-white/70">
+                          {featuredTheme.monthLabel}
+                        </div>
+                      )}
+                    </Link>
                   </div>
                 </div>
 
-                <div className="flex flex-1 flex-col p-6">
-                  <h3 className="text-lg font-extrabold tracking-tight group-hover:text-orange-500">
-                    {theme.title}
-                  </h3>
-                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                    {theme.description}
-                  </p>
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-5 text-xs font-bold text-slate-500">
-                    <span>
-                      {theme.count} published{" "}
-                      {theme.count === 1 ? "design" : "designs"} →
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 tabular-nums text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-                      <Heart
-                        size={12}
-                        aria-hidden="true"
-                        className={theme.likeCount > 0 ? "fill-orange-500 text-orange-500" : "text-slate-400"}
-                      />
-                      {theme.likeCount}
-                    </span>
+                {/* Compact archive strip for earlier themes */}
+                {pastThemes.length > 0 && (
+                  <div className="relative z-10 mt-8 flex flex-wrap items-center gap-2 border-t border-white/15 pt-5 text-xs">
+                    <span className="font-bold text-white/70">Past themes:</span>
+                    {pastThemes.map((past) => (
+                      <Link
+                        key={past.id}
+                        href={`/gallery/${past.slug}`}
+                        className="rounded-full border border-white/20 bg-white/10 px-3 py-1 font-semibold text-white/90 backdrop-blur transition hover:bg-white/20"
+                      >
+                        {past.monthLabel}: {past.title}
+                      </Link>
+                    ))}
                   </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
     </>
   );
 }
