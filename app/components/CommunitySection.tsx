@@ -210,7 +210,7 @@ export default async function CommunitySection() {
             <div className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-lime-200 backdrop-blur">
                 <Flame size={14} className="fill-orange-400 text-orange-300" />
-                Zero to Hero · 17 Levels
+                Zero to Hero
               </span>
               <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-5xl">
                 Go from basic brackets to an Engine Piston.
@@ -226,7 +226,7 @@ export default async function CommunitySection() {
                   href="/journey"
                   className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-lime-700 bg-lime-400 px-7 py-3.5 text-sm font-extrabold uppercase tracking-wide text-slate-950 transition hover:bg-lime-300 active:translate-y-0.5 active:border-b-0"
                 >
-                  Start Level 1 Free →
+                  Start Level 1 →
                 </Link>
               </div>
             </div>
