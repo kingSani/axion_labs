@@ -97,7 +97,9 @@ export default async function CommunitySection() {
                                   {leader.displayName}
                                 </span>
                               )}
-                              {leader.level && <LevelPill level={leader.level} compact />}
+                              {leader.level && (
+                                <LevelPill level={leader.level} compact />
+                              )}
                             </div>
                             <p className="text-xs text-slate-500">
                               {details.join(" · ") || "Community member"}
@@ -139,7 +141,9 @@ export default async function CommunitySection() {
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  <b className="text-slate-900 dark:text-slate-100">Want your name up here?</b>{" "}
+                  <b className="text-slate-900 dark:text-slate-100">
+                    Want your name up here?
+                  </b>{" "}
                   Submit a gallery design or join a weekly challenge.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -160,7 +164,7 @@ export default async function CommunitySection() {
             </div>
 
             {/* Event Board */}
-            <div className="rounded-[2rem] border-2 border-slate-200 bg-slate-50 p-6 sm:p-8 lg:col-span-5 dark:border-slate-800 dark:bg-slate-950">
+            <div className="rounded-4xl border-2 border-slate-200 bg-slate-50 p-6 sm:p-8 lg:col-span-5 dark:border-slate-800 dark:bg-slate-950">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-lg font-extrabold tracking-tight">
                   Event &amp; Activity Board
@@ -185,9 +189,7 @@ export default async function CommunitySection() {
                         <span className="inline-block rounded-full bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-orange-600 dark:text-orange-400">
                           {event.badge}
                         </span>
-                        <p className="mt-2 text-sm font-bold">
-                          {event.title}
-                        </p>
+                        <p className="mt-2 text-sm font-bold">{event.title}</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {event.subtitle}
                         </p>
@@ -203,7 +205,7 @@ export default async function CommunitySection() {
 
       {/* 2. ZERO TO HERO JOURNEY — LANDING SPOTLIGHT */}
       <section id="journey" className="mx-auto max-w-7xl px-6 py-20">
-        <div className="relative overflow-hidden rounded-[2rem] border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 p-8 text-white shadow-xl sm:p-12">
+        <div className="relative overflow-hidden rounded-4xl border-2 border-emerald-400/50 bg-linear-to-br from-emerald-600 via-teal-700 to-slate-900 p-8 text-white shadow-xl sm:p-12">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-lime-200 backdrop-blur">
@@ -226,9 +228,6 @@ export default async function CommunitySection() {
                 >
                   Start Level 1 Free →
                 </Link>
-                <span className="text-xs font-semibold text-emerald-100/90">
-                  5 Beginner · 8 Mid · 4 Difficult
-                </span>
               </div>
             </div>
 
@@ -239,10 +238,10 @@ export default async function CommunitySection() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold uppercase tracking-wider text-lime-200">
-                    Foundations · Lv 1–5
+                    Foundations
                   </p>
                   <p className="truncate text-sm font-bold">
-                    Stepped L-Bracket → Split Shaft Clamp
+                    Split Shaft Clamp
                   </p>
                 </div>
                 <LockOpen size={18} className="shrink-0 text-lime-300" />
@@ -254,10 +253,10 @@ export default async function CommunitySection() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold uppercase tracking-wider text-amber-200">
-                    Core Mechanical · Lv 6–13
+                    Core
                   </p>
                   <p className="truncate text-sm font-bold">
-                    18-Tooth Spur Gear, Pipe Elbow &amp; Lofts
+                    18-Tooth Spur Gear
                   </p>
                 </div>
                 <Flame size={18} className="shrink-0 text-amber-300" />
@@ -269,10 +268,10 @@ export default async function CommunitySection() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold uppercase tracking-wider text-rose-200">
-                    Mastery · Lv 14–17
+                    Mastery
                   </p>
                   <p className="truncate text-sm font-bold">
-                    U-Manifold &amp; Full Engine Piston
+                    Full Engine Piston
                   </p>
                 </div>
                 <Trophy size={18} className="shrink-0 text-rose-200" />
@@ -294,8 +293,8 @@ export default async function CommunitySection() {
                 Modelling challenges
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-                Read the orthographic drawing, model the part to target mass, and
-                submit your STL to climb the leaderboard.
+                Read the orthographic drawing, model the part to target mass,
+                and submit your STL to climb the leaderboard.
               </p>
             </div>
             <Link
@@ -487,7 +486,9 @@ export default async function CommunitySection() {
                 {/* Compact archive strip for earlier themes */}
                 {pastThemes.length > 0 && (
                   <div className="relative z-10 mt-8 flex flex-wrap items-center gap-2 border-t border-white/15 pt-5 text-xs">
-                    <span className="font-bold text-white/70">Past themes:</span>
+                    <span className="font-bold text-white/70">
+                      Past themes:
+                    </span>
                     {pastThemes.map((past) => (
                       <Link
                         key={past.id}
