@@ -85,7 +85,7 @@ export default function SubmitPage() {
           Submit your design
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Share your renders and optional 3D model for this month&apos;s theme.
+          Share your renders and a .glb 3D model for this month&apos;s theme.
           A moderator reviews every entry before it goes live.
         </p>
         <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-3xl bg-white dark:bg-slate-900" />}>

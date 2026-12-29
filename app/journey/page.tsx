@@ -9,7 +9,7 @@ import { getJourneyRoadmap } from "@/lib/journey/queries";
 export const metadata = {
   title: "Zero to Hero CAD Journey | Axion Labs",
   description:
-    "17 fun, bite-sized CAD levels from basic brackets to an Engine Piston. Unlock one level at a time and keep your daily streak burning!",
+    "Fun, bite-sized CAD levels from basic brackets to an Engine Piston. Unlock one level at a time and keep your daily streak burning!",
 };
 
 function phaseStyle(level: number) {
@@ -47,12 +47,14 @@ async function JourneyContent() {
   const roadmap = await getJourneyRoadmap(userId);
 
   // ONLY show unlocked & completed drawings — never overwhelm with locked cards!
-  const unlockedNow = roadmap.items.find((i) => i.status === "unlocked") ?? null;
+  const unlockedNow =
+    roadmap.items.find((i) => i.status === "unlocked") ?? null;
   const completedItems = roadmap.items
     .filter((i) => i.status === "completed")
     .sort((a, b) => b.level - a.level);
   const lockedCount = roadmap.items.filter((i) => i.status === "locked").length;
-  const allDone = roadmap.totalCount > 0 && roadmap.completedCount === roadmap.totalCount;
+  const allDone =
+    roadmap.totalCount > 0 && roadmap.completedCount === roadmap.totalCount;
 
   const streakMsg =
     roadmap.streak.currentStreak >= 7
@@ -78,7 +80,8 @@ async function JourneyContent() {
                   Your quest
                 </p>
                 <p className="text-xl font-extrabold tabular-nums">
-                  {roadmap.completedCount} of {roadmap.totalCount} levels crushed
+                  {roadmap.completedCount} of {roadmap.totalCount} levels
+                  crushed
                 </p>
               </div>
             </div>
@@ -90,8 +93,10 @@ async function JourneyContent() {
           {/* Chunky Duolingo Progress Bar */}
           <div className="mt-5 h-4 w-full overflow-hidden rounded-full bg-slate-100 p-0.5 dark:bg-slate-800">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-lime-400 to-orange-500 transition-all duration-500"
-              style={{ width: `${Math.max(roadmap.percentComplete, roadmap.completedCount > 0 ? 6 : 0)}%` }}
+              className="h-full rounded-full bg-linear-to-r from-emerald-500 via-lime-400 to-orange-500 transition-all duration-500"
+              style={{
+                width: `${Math.max(roadmap.percentComplete, roadmap.completedCount > 0 ? 6 : 0)}%`,
+              }}
             />
           </div>
 
@@ -152,7 +157,8 @@ async function JourneyContent() {
                 You beat all {roadmap.totalCount} levels — absolute legend!
               </h2>
               <p className="mt-2 text-sm text-emerald-50">
-                Ready to flex on the community? Jump into the timed Weekly Challenges and claim the top spot.
+                Ready to flex on the community? Jump into the timed Weekly
+                Challenges and claim the top spot.
               </p>
             </div>
             <Link
@@ -164,7 +170,8 @@ async function JourneyContent() {
           </div>
         </section>
       ) : (
-        unlockedNow && (() => {
+        unlockedNow &&
+        (() => {
           const style = phaseStyle(unlockedNow.level);
           return (
             /* Current Active Level — Big Tactile Duolingo Spotlight */
@@ -217,7 +224,8 @@ async function JourneyContent() {
                 <p className="mt-6 border-t border-slate-100 pt-4 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   🔒 {lockedCount} more{" "}
                   {lockedCount === 1 ? "level is" : "levels are"} waiting behind
-                  this one — knock out Level {unlockedNow.level} to see what&apos;s next!
+                  this one — knock out Level {unlockedNow.level} to see
+                  what&apos;s next!
                 </p>
               )}
             </section>
