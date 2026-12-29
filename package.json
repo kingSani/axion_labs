@@ -12,7 +12,8 @@
     "seed:gallery": "tsx scripts/seed-gallery.ts",
     "migrate:journey": "tsx scripts/apply-journey-weekly-migration.ts",
     "import:drawings": "tsx scripts/import-drawings.ts",
-    "calibrate:drawings": "tsx scripts/calibrate-drawings-from-csv.ts"
+    "calibrate:drawings": "tsx scripts/calibrate-drawings-from-csv.ts",
+    "schedule:initial": "tsx scripts/schedule-initial-challenges.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1181.0",

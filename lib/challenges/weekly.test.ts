@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildGlobalLeaderboard } from "./leaderboard";
 import {
+  addOneMonthUtc,
+  computeCycleEnd,
   getIsoWeekKey,
   getWeekWindowUtc,
   isMonthReadyForGlobalRelease,
+  makeCycleKey,
   pickNextPoolDrawing,
   pointsForWeeklyRank,
 } from "./weekly";
@@ -16,6 +19,25 @@ test("getIsoWeekKey and getWeekWindowUtc compute clean Monday-to-Monday UTC wind
   assert.equal(win.startsAt.toISOString(), "2026-12-21T00:00:00.000Z");
   assert.equal(win.endsAt.toISOString(), "2026-12-28T00:00:00.000Z");
   assert.equal(getIsoWeekKey(new Date("2026-12-28T00:00:00Z")), "2026-W53");
+});
+
+test("computeCycleEnd schedules bi-weekly (14d) for standard and 1 calendar month for difficult", () => {
+  const approvedAt = new Date("2027-01-05T10:30:00.000Z");
+  assert.equal(
+    computeCycleEnd(approvedAt, "standard").toISOString(),
+    "2027-01-19T10:30:00.000Z",
+  );
+  assert.equal(
+    computeCycleEnd(approvedAt, "difficult").toISOString(),
+    "2027-02-05T10:30:00.000Z",
+  );
+  // End-of-month clamping: Jan 31 -> Feb 28 (non-leap year 2027)
+  assert.equal(
+    addOneMonthUtc(new Date("2027-01-31T08:00:00.000Z")).toISOString(),
+    "2027-02-28T08:00:00.000Z",
+  );
+  assert.equal(makeCycleKey(approvedAt, "standard"), "biweekly-2027-01-05");
+  assert.equal(makeCycleKey(approvedAt, "difficult"), "monthly-2027-01-05");
 });
 
 test("pickNextPoolDrawing only selects calibrated drawings and exhausts unused items before repeating", () => {

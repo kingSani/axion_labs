@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/rotate-weekly-challenges",
-      "schedule": "0 23 * * 0"
+      "schedule": "0 0 * * *"
     }
   ]
 }

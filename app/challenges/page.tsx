@@ -127,14 +127,14 @@ async function ChallengeList() {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <div>
                 <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-orange-500">
-                  <Zap size={13} /> New drawings every Monday
+                  <Zap size={13} /> Bi-weekly & monthly rotations
                 </p>
                 <h2 className="mt-1 text-2xl font-extrabold tracking-tight">
-                  This week&apos;s challenges
+                  Active scheduled challenges
                 </h2>
               </div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Weekly points roll into the global board at month-end
+                Challenge points roll into the global board at month-end
               </p>
             </div>
 
@@ -144,7 +144,7 @@ async function ChallengeList() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                        Weekly Pick · Beginner / Mid
+                        Bi-Weekly Pick · Beginner / Mid
                       </span>
                       <span className="font-mono text-[11px] font-bold text-slate-400">
                         {weekly.standard.cycle.weekKey}
@@ -185,7 +185,7 @@ async function ChallengeList() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex rounded-full bg-rose-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-rose-700 dark:text-rose-300">
-                        Difficult Track · 1.5× Points
+                        Monthly Difficult · 1.5× Points
                       </span>
                       <span className="font-mono text-[11px] font-bold text-slate-400">
                         {weekly.difficult.cycle.weekKey}
@@ -304,7 +304,7 @@ async function ChallengeList() {
             </span>
           </div>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Weekly challenge points roll in at the end of every month.
+            Scheduled challenge points roll in at the end of every month.
           </p>
 
           <ol className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">

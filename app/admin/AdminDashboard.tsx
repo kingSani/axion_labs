@@ -1,5 +1,7 @@
 "use client";
 
+import ChallengeSchedulePanel from "./ChallengeSchedulePanel";
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -432,7 +434,7 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                   disabled={rotatingWeekly}
                   className="rounded-full border border-orange-300 px-4 py-2 text-xs font-semibold text-orange-600 hover:bg-orange-50 disabled:opacity-50 dark:border-orange-700 dark:text-orange-400 dark:hover:bg-orange-950/40"
                 >
-                  {rotatingWeekly ? "Rotating…" : "Rotate weekly now"}
+                  {rotatingWeekly ? "Checking…" : "Check / rotate schedule"}
                 </button>
               )}
               {canCreate && (
@@ -445,6 +447,10 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
 
           {notice && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">{notice}</p>}
           {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-900/20 dark:text-rose-300">{error}</p>}
+          {resource === "challenges" && (
+            <ChallengeSchedulePanel onUpdated={() => setReloadCount((value) => value + 1)} />
+          )}
+
 
           {(editing || (canCreate && form && !editing && Object.keys(form).length > 0)) && fields[resource] && (
             <form onSubmit={save} className="mt-5 rounded-2xl border border-orange-200 bg-orange-50/50 p-4 dark:border-orange-900/50 dark:bg-orange-950/10">
