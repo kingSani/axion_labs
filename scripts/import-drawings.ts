@@ -37,6 +37,9 @@ type ManifestEntry = {
   material: string;
   densityGCm3: number;
   tolerancePct: number;
+  volumeMm3?: number | null;
+  targetMassG?: number | null;
+  calibrated?: boolean;
 };
 
 /** Zero-dependency ZIP reader for standard STORE (0) and DEFLATE (8) entries. */
@@ -245,9 +248,15 @@ async function main() {
         sourcePack: entry.sourcePack,
         material: entry.material,
         densityGCm3: entry.densityGCm3.toFixed(4),
-        // Placeholder 0.000 until calibrated from a reference STL (Journey uses flexible validation).
-        targetMassG: "0.000",
-        calibrated: false,
+        targetMassG:
+          typeof entry.targetMassG === "number" && entry.targetMassG > 0
+            ? entry.targetMassG.toFixed(3)
+            : "0.000",
+        calibrated: Boolean(
+          entry.calibrated &&
+            typeof entry.targetMassG === "number" &&
+            entry.targetMassG > 0,
+        ),
         tolerancePct: entry.tolerancePct.toFixed(2),
         randomiseTarget: false,
         randomisePct: 0,

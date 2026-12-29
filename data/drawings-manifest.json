@@ -13,7 +13,10 @@
     "journeyLevel": 1,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 844.269908,
+    "targetMassG": 2.28,
+    "calibrated": true
   },
   {
     "fileName": "04_EASY_Slotted_Guide_Block.svg",
@@ -29,7 +32,10 @@
     "journeyLevel": 2,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 365964.385242,
+    "targetMassG": 988.104,
+    "calibrated": true
   },
   {
     "fileName": "07_EASY_Rounded_Hex_Nut.svg",
@@ -45,7 +51,10 @@
     "journeyLevel": 3,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 7407.7221,
+    "targetMassG": 20.001,
+    "calibrated": true
   },
   {
     "fileName": "02_EASY_Angled_Mounting_Bracket.svg",
@@ -61,7 +70,10 @@
     "journeyLevel": 4,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 115.842569,
+    "targetMassG": 0.313,
+    "calibrated": true
   },
   {
     "fileName": "06_EASY_Split_Shaft_Clamp.svg",
@@ -77,7 +89,10 @@
     "journeyLevel": 5,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 98837.422865,
+    "targetMassG": 266.861,
+    "calibrated": true
   },
   {
     "fileName": "09_MID_Slotted_Spring_Collet.svg",
@@ -93,7 +108,10 @@
     "journeyLevel": 6,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 26096.046547,
+    "targetMassG": 70.459,
+    "calibrated": true
   },
   {
     "fileName": "12_MID_Slotted_Castle_Nut.svg",
@@ -109,7 +127,10 @@
     "journeyLevel": 7,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 1798.648875,
+    "targetMassG": 4.856,
+    "calibrated": true
   },
   {
     "fileName": "11_MID_Offset_Bearing_Support.svg",
@@ -125,7 +146,10 @@
     "journeyLevel": 8,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 1890500.794334,
+    "targetMassG": 5104.352,
+    "calibrated": true
   },
   {
     "fileName": "14_MID_18-Tooth_Spur_Gear.svg",
@@ -141,7 +165,10 @@
     "journeyLevel": 9,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 5.366861,
+    "targetMassG": 0.014,
+    "calibrated": true
   },
   {
     "fileName": "F360_02_MID_Shelled_Flanged_Housing.svg",
@@ -157,7 +184,10 @@
     "journeyLevel": 10,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 7335.391805,
+    "targetMassG": 19.806,
+    "calibrated": true
   },
   {
     "fileName": "22_MID_90-Deg_Flanged_Pipe_Elbow.svg",
@@ -173,7 +203,10 @@
     "journeyLevel": 11,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 64.280442,
+    "targetMassG": 0.174,
+    "calibrated": true
   },
   {
     "fileName": "21_MID_Ergonomic_Bottle_Opener.svg",
@@ -189,7 +222,10 @@
     "journeyLevel": 12,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 2995.636001,
+    "targetMassG": 8.088,
+    "calibrated": true
   },
   {
     "fileName": "24_MID_Twisted_Flat_Link.svg",
@@ -205,7 +241,10 @@
     "journeyLevel": 13,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 130.496037,
+    "targetMassG": 0.352,
+    "calibrated": true
   },
   {
     "fileName": "29_DIFFICULT_Contoured_Bracket_Housing.svg",
@@ -221,7 +260,10 @@
     "journeyLevel": 14,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 5022.898436,
+    "targetMassG": 13.562,
+    "calibrated": true
   },
   {
     "fileName": "F360_07_DIFFICULT_Split-Clamp_Rocker_Arm.svg",
@@ -237,7 +279,10 @@
     "journeyLevel": 15,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 176685.92263,
+    "targetMassG": 477.052,
+    "calibrated": true
   },
   {
     "fileName": "15_DIFFICULT_Twin-Outlet_U-Manifold.svg",
@@ -253,7 +298,10 @@
     "journeyLevel": 16,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 4026046.930379,
+    "targetMassG": 10870.327,
+    "calibrated": true
   },
   {
     "fileName": "20_DIFFICULT_Engine_Piston.svg",
@@ -269,7 +317,10 @@
     "journeyLevel": 17,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 2372.570015,
+    "targetMassG": 6.406,
+    "calibrated": true
   },
   {
     "fileName": "03_EASY_Triple-Ear_Clevis_Plate.svg",
@@ -285,7 +336,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 81991.887532,
+    "targetMassG": 221.378,
+    "calibrated": true
   },
   {
     "fileName": "05_EASY_Chamfered_Corner_Block.svg",
@@ -301,7 +355,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 114.066371,
+    "targetMassG": 0.308,
+    "calibrated": true
   },
   {
     "fileName": "08_EASY_Forked_Bell-Crank_Lever.svg",
@@ -317,7 +374,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 165790.482662,
+    "targetMassG": 447.634,
+    "calibrated": true
   },
   {
     "fileName": "10_MID_Angled_Flanged_Y-Pipe.svg",
@@ -333,7 +393,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 634384.20356,
+    "targetMassG": 1712.837,
+    "calibrated": true
   },
   {
     "fileName": "13_MID_Forked_Yoke_Bracket.svg",
@@ -349,7 +412,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 127635.519706,
+    "targetMassG": 344.616,
+    "calibrated": true
   },
   {
     "fileName": "16_MID_Fluted_Tapered_Knob.svg",
@@ -365,7 +431,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 2075.058761,
+    "targetMassG": 5.603,
+    "calibrated": true
   },
   {
     "fileName": "17_MID_Offset_Ribbed_Crank_Arm.svg",
@@ -381,7 +450,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 347809.491244,
+    "targetMassG": 939.086,
+    "calibrated": true
   },
   {
     "fileName": "23_MID_12-Point_Box_Wrench.svg",
@@ -397,7 +469,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 1381.53143,
+    "targetMassG": 3.73,
+    "calibrated": true
   },
   {
     "fileName": "25_MID_Thin-Walled_Pipe_Tee.svg",
@@ -413,7 +488,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 410.679037,
+    "targetMassG": 1.109,
+    "calibrated": true
   },
   {
     "fileName": "F360_01_EASY_Forked_Clevis_Bracket.svg",
@@ -429,7 +507,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 2.0
+    "tolerancePct": 2.0,
+    "volumeMm3": 43707.577912,
+    "targetMassG": 118.01,
+    "calibrated": true
   },
   {
     "fileName": "F360_03_MID_Stepped_Sensor_Sleeve.svg",
@@ -445,7 +526,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 37289.701406,
+    "targetMassG": 100.682,
+    "calibrated": true
   },
   {
     "fileName": "F360_04_MID_Double-Eye_Connecting_Link.svg",
@@ -461,7 +545,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 23311.851713,
+    "targetMassG": 62.942,
+    "calibrated": true
   },
   {
     "fileName": "F360_06_MID_Fluted_Control_Handle.svg",
@@ -477,7 +564,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 318501.14803,
+    "targetMassG": 859.953,
+    "calibrated": true
   },
   {
     "fileName": "F360_09_MID_Vented_Dome_Cap.svg",
@@ -493,7 +583,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.5
+    "tolerancePct": 1.5,
+    "volumeMm3": 55.625947,
+    "targetMassG": 0.15,
+    "calibrated": true
   },
   {
     "fileName": "18_DIFFICULT_Knurled_Thumbscrew.svg",
@@ -509,7 +602,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 4378.786385,
+    "targetMassG": 11.823,
+    "calibrated": true
   },
   {
     "fileName": "19_DIFFICULT_Perforated_Shower_Head.svg",
@@ -525,7 +621,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 144.756383,
+    "targetMassG": 0.391,
+    "calibrated": true
   },
   {
     "fileName": "26_DIFFICULT_Knurled_Control_Knob.svg",
@@ -541,7 +640,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 36.915673,
+    "targetMassG": 0.1,
+    "calibrated": true
   },
   {
     "fileName": "27_DIFFICULT_Oldham_Coupling_Assembly.svg",
@@ -557,7 +659,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 217620.917114,
+    "targetMassG": 587.576,
+    "calibrated": true
   },
   {
     "fileName": "28_DIFFICULT_Clevis_and_Pin_Joint_Assembly.svg",
@@ -573,7 +678,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 1285163.766171,
+    "targetMassG": 3469.942,
+    "calibrated": true
   },
   {
     "fileName": "F360_05_DIFFICULT_Angled_Slotted_Mounting_Bracket.svg",
@@ -589,7 +697,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 33365.535704,
+    "targetMassG": 90.087,
+    "calibrated": true
   },
   {
     "fileName": "F360_08_DIFFICULT_Stepped_Flange_Adapter.svg",
@@ -605,7 +716,10 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": 93517.833435,
+    "targetMassG": 252.498,
+    "calibrated": true
   },
   {
     "fileName": "F360_10_DIFFICULT_Contoured_Plastic_Bottle.svg",
@@ -621,6 +735,9 @@
     "journeyLevel": null,
     "material": "Aluminium 6061",
     "densityGCm3": 2.7,
-    "tolerancePct": 1.0
+    "tolerancePct": 1.0,
+    "volumeMm3": null,
+    "targetMassG": null,
+    "calibrated": false
   }
 ]
