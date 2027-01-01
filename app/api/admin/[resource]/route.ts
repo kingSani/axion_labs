@@ -46,10 +46,17 @@ async function authorized(resource: string) {
 const badRequest = (message: string, status = 400) =>
   NextResponse.json({ error: message }, { status });
 
-export async function GET(_request: Request, context: Params) {
+const PAGE_SIZE = 20;
+
+export async function GET(request: Request, context: Params) {
   const { resource } = await context.params;
   if (!scopes[resource]) return badRequest("Unknown admin section.", 404);
   if (!(await authorized(resource))) return badRequest("Admin access required.", 403);
+
+  const page = Math.max(1, Math.floor(Number(new URL(request.url).searchParams.get("page"))) || 1);
+  const offset = (page - 1) * PAGE_SIZE;
+  const paged = (items: unknown[], total: number) =>
+    NextResponse.json(items, { headers: { "X-Total-Count": String(total), "X-Page-Size": String(PAGE_SIZE) } });
 
   if (resource === "products") {
     return NextResponse.json(await db.select().from(productsTable).orderBy(desc(productsTable.updatedAt)).limit(250));
@@ -97,14 +104,16 @@ export async function GET(_request: Request, context: Params) {
       .from(gallerySubmissionsTable)
       .leftJoin(galleryThemesTable, eq(gallerySubmissionsTable.themeId, galleryThemesTable.id))
       .leftJoin(userInNeonAuth, eq(gallerySubmissionsTable.userId, userInNeonAuth.id))
-      .orderBy(desc(gallerySubmissionsTable.createdAt))
-      .limit(250);
-    return NextResponse.json(rows.map(({ submission, ...details }) => ({
+      .orderBy(desc(gallerySubmissionsTable.createdAt), desc(gallerySubmissionsTable.id))
+      .limit(PAGE_SIZE)
+      .offset(offset);
+    const [{ total }] = await db.select({ total: count() }).from(gallerySubmissionsTable);
+    return paged(rows.map(({ submission, ...details }) => ({
       ...submission,
       ...details,
       imageUrls: submission.imageKeys.map(publicUrl),
       modelUrl: submission.modelKey ? publicUrl(submission.modelKey) : null,
-    })));
+    })), total);
   }
   if (resource === "attempts") {
     const rows = await db
@@ -112,8 +121,11 @@ export async function GET(_request: Request, context: Params) {
       .from(attemptsTable)
       .leftJoin(challengesTable, eq(attemptsTable.challengeId, challengesTable.id))
       .where(eq(attemptsTable.status, "verified"))
-      .orderBy(desc(attemptsTable.createdAt))
-      .limit(250);
+      .orderBy(desc(attemptsTable.submittedAt), desc(attemptsTable.id))
+      .limit(PAGE_SIZE)
+      .offset(offset);
+    const [{ total }] = await db.select({ total: count() }).from(attemptsTable)
+      .where(eq(attemptsTable.status, "verified"));
     const ids = rows.map(({ attempt }) => attempt.id);
     const chunkCounts = ids.length
       ? await db.select({ attemptId: attemptChunksTable.attemptId, total: count() })
@@ -122,11 +134,11 @@ export async function GET(_request: Request, context: Params) {
           .groupBy(attemptChunksTable.attemptId)
       : [];
     const countById = new Map(chunkCounts.map((item) => [item.attemptId, item.total]));
-    return NextResponse.json(rows.map(({ attempt, ...details }) => ({
+    return paged(rows.map(({ attempt, ...details }) => ({
       ...attempt,
       ...details,
       chunkCount: countById.get(attempt.id) ?? 0,
-    })));
+    })), total);
   }
   if (resource === "team") {
     const rows = await db

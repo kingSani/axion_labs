@@ -88,6 +88,13 @@ const formatValue = (value: unknown) => {
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 };
+const formatDate = (value: unknown) =>
+  typeof value === "string" && value
+    ? new Date(value).toLocaleString("en-GB", {
+        day: "2-digit", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short",
+      })
+    : "—";
 const rowId = (row: Row) => String(row.id ?? row.userId ?? "");
 
 export default function AdminDashboard({ actor }: { actor: AdminActor }) {
@@ -104,6 +111,9 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   const [themeThumbnailFile, setThemeThumbnailFile] = useState<File | null>(null);
   const [challengeDrawingFile, setChallengeDrawingFile] = useState<File | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [calibratingId, setCalibratingId] = useState<string | null>(null);
   const [rotatingWeekly, setRotatingWeekly] = useState(false);
 
@@ -155,23 +165,33 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
   const canDelete = ["products", "challenges", "themes", "gallery", "orders", "quotes", "team"].includes(resource);
   const createLabel = resource === "team" ? "Add sub-admin" : `Create ${current.label.replace(/s$/, "")}`;
 
-  const requestKey = `${resource}:${reloadCount}`;
+  const requestKey = `${resource}:${page}:${reloadCount}`;
+  const paginated = resource === "gallery" || resource === "attempts";
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const loading = loadedKey !== requestKey;
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const response = await fetch(`/api/admin/${resource}`, { cache: "no-store" });
+        const response = await fetch(`/api/admin/${resource}?page=${page}`, { cache: "no-store" });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error ?? "Could not load this section.");
         if (active) {
           setRows(payload as Row[]);
+          const count = Number(response.headers.get("X-Total-Count") ?? 0);
+          const size = Number(response.headers.get("X-Page-Size") ?? 20);
+          setTotal(count);
+          setPageSize(size);
+          // Deleting the last row of the last page moves back one page.
+          const last = Math.max(1, Math.ceil(count / size));
+          if (page > last) setPage(last);
           setError("");
         }
       } catch (err) {
         if (active) {
           setRows([]);
+          setTotal(0);
           setError(err instanceof Error ? err.message : "Could not load this section.");
         }
       } finally {
@@ -181,7 +201,7 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
     return () => {
       active = false;
     };
-  }, [resource, requestKey]);
+  }, [resource, page, requestKey]);
 
   function startCreate() {
     const initial: Record<string, string | boolean> = {};
@@ -360,6 +380,7 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
 
   function selectResource(id: Resource) {
     setResource(id);
+    setPage(1);
     setEditing(null);
     setInspecting(null);
     setForm({});
@@ -557,6 +578,7 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                     )}
                   </div>
                   <p className="whitespace-pre-line text-slate-600 dark:text-slate-300">{formatValue(inspecting.description)}</p>
+                  <Detail label="Submitted" value={formatDate(inspecting.createdAt)} />
                   <Detail label="Tools" value={inspecting.tools} />
                   <Detail label="Tags" value={Array.isArray(inspecting.tags) ? inspecting.tags.join(", ") : inspecting.tags} />
 
@@ -607,9 +629,10 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                   <div className="grid content-start gap-2 text-xs text-slate-500">
                     <Detail label="Attempt" value={rowId(row)} />
                     <Detail label="Challenge" value={row.challengeSlug} />
-                    <Detail label="Submitted" value={row.submittedAt} />
+                    <Detail label="Started" value={formatDate(row.startedAt)} />
+                    <Detail label="Submitted" value={formatDate(row.submittedAt)} />
                     <Detail label="Mass error" value={row.massErrorPct ? `${formatValue(row.massErrorPct)}%` : null} />
-                    <Detail label="Reviewed" value={row.reviewedAt} />
+                    <Detail label="Reviewed" value={formatDate(row.reviewedAt)} />
                   </div>
                 </article>
               ))}
@@ -633,6 +656,10 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
                         by {formatValue(row.creatorName)} · {formatValue(row.themeTitle)} · {imgs.length} image{imgs.length === 1 ? "" : "s"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Submitted {formatDate(row.createdAt)}
+                        {row.publishedAt ? ` · Published ${formatDate(row.publishedAt)}` : ""}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button onClick={() => setInspecting(row)} className="rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-orange-500">
@@ -708,6 +735,15 @@ export default function AdminDashboard({ actor }: { actor: AdminActor }) {
                 </table>
               )}
             </div>
+          )}
+          {paginated && !loading && total > 0 && (
+            <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <p className="text-slate-500">Page {page} of {totalPages} · {total} total</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={page <= 1} onClick={() => { setPage(page - 1); setInspecting(null); }} className="rounded-full border border-slate-200 px-4 py-2 font-semibold disabled:opacity-40 dark:border-slate-700">Previous</button>
+                <button type="button" disabled={page >= totalPages} onClick={() => { setPage(page + 1); setInspecting(null); }} className="rounded-full border border-slate-200 px-4 py-2 font-semibold disabled:opacity-40 dark:border-slate-700">Next</button>
+              </div>
+            </nav>
           )}
           {resource === "transactions" && (
             <p className="mt-3 text-xs leading-5 text-slate-500">

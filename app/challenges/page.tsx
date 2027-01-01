@@ -13,7 +13,7 @@ import {
 } from "@/lib/challenges/queries";
 import { getLeaderboardRankLevels } from "@/lib/badges/queries";
 import { LevelPill } from "@/app/components/badges/BadgeShowcase";
-import { formatElapsed, type LeaderboardEntry } from "@/lib/challenges/leaderboard";
+import { formatElapsed, scaledPoints, type LeaderboardEntry } from "@/lib/challenges/leaderboard";
 import { pointsForWeeklyRank, type WeeklyTrack } from "@/lib/challenges/weekly";
 
 export const metadata = {
@@ -63,7 +63,7 @@ function WeeklyBoardPreview({
           <span className="shrink-0 font-mono text-slate-600 dark:text-slate-300">
             {entry.formattedTime} ·{" "}
             <b className="text-orange-600 dark:text-orange-400">
-              {pointsForWeeklyRank(entry.rank, track)} pts
+              {scaledPoints(pointsForWeeklyRank(entry.rank, track), entry.submittedAt)} pts
             </b>
           </span>
         </li>

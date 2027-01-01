@@ -182,7 +182,7 @@ export function ChallengesWelcomePopup() {
           label="Explain global points"
           triggerText="How points add up"
           title="Challenges + Gallery points"
-          body="Verified challenges award 100 pts for 1st, 80 for 2nd, 65 for 3rd, down to 5 pts. Published gallery designs also earn +25 pts (+15 bonus if featured)."
+          body="Verified challenges award 100 pts for 1st, 80 for 2nd, 65 for 3rd, down to 5 pts. Published gallery designs also earn +25 pts (+15 bonus if featured). Submissions from 1 January 2027 earn 10% of these values."
           align="right"
         />
       </div>

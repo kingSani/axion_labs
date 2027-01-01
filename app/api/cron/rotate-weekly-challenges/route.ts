@@ -9,7 +9,7 @@ import {
   type WeeklyTrack,
 } from "@/db/schema";
 import { canAccessAdmin, getAdminActor } from "@/lib/admin/access";
-import { buildLeaderboard } from "@/lib/challenges/leaderboard";
+import { buildLeaderboard, scaledPoints } from "@/lib/challenges/leaderboard";
 import { verifiedRecords } from "@/lib/challenges/queries";
 import {
   computeCycleEnd,
@@ -85,7 +85,7 @@ async function runChallengeRotation(now: Date = new Date()) {
       const userId = entry.participantKey.startsWith("u:")
         ? entry.participantKey.slice(2)
         : null;
-      const pts = pointsForWeeklyRank(entry.rank, cycle.track);
+      const pts = scaledPoints(pointsForWeeklyRank(entry.rank, cycle.track), entry.submittedAt);
       await db
         .insert(weeklyPointAwardsTable)
         .values({

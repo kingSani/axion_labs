@@ -28,7 +28,7 @@ export default function HelpTab({ profile }: { profile?: BuilderBadgeProfile }) 
         <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
           Verified challenge placements earn 100, 80, 65, 55 and 45 points for the first five places,
           then taper to a minimum of 5 points. Each published gallery design earns {GALLERY_SUBMISSION_POINTS} points,
-          with {GALLERY_FEATURED_BONUS_POINTS} additional points when featured.
+          with {GALLERY_FEATURED_BONUS_POINTS} additional points when featured. Submissions from 1 January 2027 earn 10% of these values.
         </p>
       </Panel>
       {profile && (

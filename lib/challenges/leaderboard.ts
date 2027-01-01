@@ -64,6 +64,7 @@ export type LeaderboardEntry = {
   formattedTime: string;
   massErrorPct: number;
   reviewed: boolean;
+  submittedAt: Date | string | null;
 };
 
 export type GlobalEntry = {
@@ -78,6 +79,14 @@ export type GlobalEntry = {
   gallerySubmissions: number;
   totalElapsedMs: number;
 };
+
+/** Submissions made from this moment on earn 10% of the earlier points. */
+export const POINTS_CUTOFF = new Date("2027-01-01T00:13:08Z");
+
+export function scaledPoints(full: number, submittedAt: Date | string | null): number {
+  if (submittedAt !== null && new Date(submittedAt) < POINTS_CUTOFF) return full;
+  return full > 0 ? Math.max(1, Math.round(full / 10)) : 0;
+}
 
 /** Points awarded per published gallery submission (retroactively applied to all published entries). */
 export const GALLERY_SUBMISSION_POINTS = 25;
@@ -183,6 +192,7 @@ export function buildLeaderboard(
       formattedTime: formatElapsed(elapsedMs),
       massErrorPct: a.massErrorPct ?? 0,
       reviewed: a.reviewStatus === "approved",
+      submittedAt: a.submittedAt,
     });
   });
 
@@ -252,13 +262,21 @@ export function buildGlobalLeaderboard(
   };
 
   for (const list of byChallenge.values()) {
+    // Standing from earlier submissions only: these points are locked in.
+    const before = list.filter((a) => a.submittedAt !== null && new Date(a.submittedAt) < POINTS_CUTOFF);
+    const locked = new Map(
+      buildLeaderboard(before, { period, now }).map((e) => [e.participantKey, pointsForRank(e.rank)]),
+    );
     for (const entry of buildLeaderboard(list, { period, now })) {
       const current = ensure(
         entry.participantKey,
         entry.displayName,
         entry.isGuest,
       );
-      const earned = pointsForRank(entry.rank);
+      const kept = locked.get(entry.participantKey) ?? 0;
+      const gain = Math.max(0, pointsForRank(entry.rank) - kept);
+      // Anything gained after the cutoff counts at 10%.
+      const earned = kept + scaledPoints(gain, null);
       current.points += earned;
       current.challengePoints += earned;
       current.challengesCompleted += 1;
@@ -286,7 +304,7 @@ export function buildGlobalLeaderboard(
 
     const participantKey = `u:${submission.userId}`;
     const current = ensure(participantKey, submission.creatorName, false);
-    const earned = pointsForGallerySubmission(submission.featured);
+    const earned = scaledPoints(pointsForGallerySubmission(submission.featured), submission.createdAt);
     current.points += earned;
     current.galleryPoints += earned;
     current.gallerySubmissions += 1;
